@@ -58,7 +58,7 @@ function paint(g, b, p, se, o = {}) {
   for (const [f, part] of F) if (part > 0) X.field(P, { x: f.x * U, y: f.y * U, w: f.w * U, h: f.h * U, a: f.a, t: f.t, n: f.n }, se, sn, dry, part);
   // sol battu, rues et place : le bord se perd dans l'herbe, pixel après pixel
   const soil = ramp(sn ? [206, 200, 192] : st.isl ? [206, 172, 118] : [176, 142, 96]), way = ramp(sn ? [224, 220, 212] : st.isl ? [226, 196, 142] : [206, 174, 122]), pave = ramp(sn ? [216, 216, 216] : mix(st.stone, [196, 186, 166], 0.4)), R1 = Math.ceil((rad + 1) * U), thick = [0.34, 0.5, 0.72, 0.86, 0.95][t], core = [0.55, 0.62, 0.8, 0.95, 1][t];
-  const lim = p.ax.map((a, i) => { let m = (i < p.roads || p.quay && i === p.ax.length - 1) ? rad + 0.55 : rad * 0.85; while (m > 1 && !p.land(Math.cos(a) * m, Math.sin(a) * m)) m -= 0.2; return [Math.cos(a), Math.sin(a), m]; });
+  const lim = p.ax.map((a, i) => { let m = (i < p.roads || p.quay && i === p.ax.length - 1) ? rad + 0.55 : rad * 0.85; while (m > 1 && !p.land(Math.cos(a) * m, Math.sin(a) * m)) m -= 0.2; if (t < 2) for (let r = 0.4; r < m; r += 0.1) if (!p.land(Math.cos(a) * r, Math.sin(a) * r)) m = r; return [Math.cos(a), Math.sin(a), m]; });
   const edge = Float32Array.from({ length: 256 }, (_, i) => { const q = (i - 128) / 40.7437, k = b.seed % 628 / 100; return rad * (1 + 0.09 * Math.sin(q * 3 + k) + 0.05 * Math.sin(q * 7 + k * 2)); });
   for (let y = -R1; y <= R1; y++) for (let x = -R1; x <= R1; x++) {
     const u = x / U, v = y / U, d = Math.sqrt(u * u + v * v / 0.8836); if (d > rad * 1.2 + 0.4 || !dry(x, y)) continue; const e = d / edge[(Math.atan2(v, u) * 40.7437 + 128) & 255], n1 = hash(x, y, b.seed); let col = null, a = 255;
@@ -68,8 +68,8 @@ function paint(g, b, p, se, o = {}) {
     const p1 = u / 0.95, p2 = (v - 0.25) / 0.62, pl = Math.sqrt(p1 * p1 + p2 * p2) / core; if (pl < 1 + (n1 - 0.5) * 0.12) { col = t > 1 ? tone(pave, pl > 0.93 ? 1 : (x + (((y / 3) | 0) & 1) * 2 + 400) % 5 === 0 || (y + 400) % 3 === 0 ? 1 : n1 > 0.88 ? 3 : 2) : tone(way, n1 < 0.12 ? 1 : n1 > 0.88 ? 3 : 2); a = 252; }
     if (col) { const i = ((y + H) * w2 + x + H) * 4; if (D[i + 3] && a < 255) P.set(x, y, col, a); else { D[i] = col[0]; D[i + 1] = col[1]; D[i + 2] = col[2]; D[i + 3] = a; } }
   }
-  // les ponts des rues
-  if (p.river.length) for (const a of p.ax) { const ux = Math.cos(a) * U, uy = Math.sin(a) * U; let on = -1; for (let r = 0; r < rad + 0.6; r += 0.04) { const x = Math.round(ux * r), y = Math.round(uy * r), w = Math.abs(x) < H && Math.abs(y) < H && water[(y + H) * w2 + x + H]; if (w && on < 0) on = r; if (!w && on >= 0) { if (r - on < 2.4) deck(P, ux * on, uy * on, ux * r, uy * r, 3, ramp(st.stone)); on = -1; } } }
+  // les ponts des rues, à partir du bourg
+  if (p.river.length && t > 1) for (const a of p.ax) { const ux = Math.cos(a) * U, uy = Math.sin(a) * U; let on = -1; for (let r = 0; r < rad + 0.6; r += 0.04) { const x = Math.round(ux * r), y = Math.round(uy * r), w = Math.abs(x) < H && Math.abs(y) < H && water[(y + H) * w2 + x + H]; if (w && on < 0) on = r; if (!w && on >= 0) { if (r - on < 2.4) deck(P, ux * on, uy * on, ux * r, uy * r, 3, ramp(st.stone)); on = -1; } } }
   // tout ce qui se dresse, trié du fond vers l'avant
   const I = [], art = X.atlas.art, add = (y, s, x, q) => { const [u, v] = at(x, y); if (Math.abs(u) < H - 4) I.push([v, s, u, q || {}]); }, scaf = (x, y, w, q) => add(y + 0.02, art[w < 8 ? 'ech0' : w < 13 ? 'ech1' : 'ech2'], x, Object.assign({ flat: 1 }, q)), rise = o.rise || [];
   for (let i = 0; i < n; i++) { const h = p.houses[i], r = rise.includes(i), H1 = X.dwelling(h, i < up, st, sn, b.seed + i * 7); add(h.y, H1, h.x, r ? { top: 6 } : 0); if (r) scaf(h.x, h.y, 5, { top: 11 }); }
