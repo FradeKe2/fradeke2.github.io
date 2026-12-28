@@ -299,11 +299,13 @@ class Game {
     for (const d of this.nb) {
       let j = i + d, k = 1;
       if (ter[j] < 2) { if (riv[j]) this.wade(a, i, d, t); continue; } if (!this.prey(a, owner[j]) || mark[j] === a.id) continue; mark[j] = a.id;
-      if (a.path) { const o = this.off(a, j % w + 0.5, ((j / w) | 0) + 0.5) - a.hw; if (o > 0) k = Math.min(60, 1.6 * Math.exp(o * 0.3)); }
+      if (a.path) { const o = this.off(a, j % w + 0.5, ((j / w) | 0) + 0.5) - a.hw * this.sway(a); if (o > 0) k = Math.min(60, 1.6 * Math.exp(o * 0.3)); }
       let own = 0; for (const e of this.nb) if (owner[j + e] === a.from) own++;
       a.heap.push(t + R.cost[ter[j]] * k * (0.62 + this.rnd() * 0.76) * (own > 1 ? 0.72 : 1) / (owner[j] ? this.fort(j, owner[j])[1] : 1), j);
     }
   }
+  /* Le front n'est jamais tiré au cordeau : il s'élargit et se resserre le long de la flèche */
+  sway(a) { const u = this.mu, k = a.id * 2.399; return 0.92 + 0.2 * Math.sin(u * 0.11 + k) + 0.13 * Math.sin(u * 0.27 + k * 1.7); }
   /* Franchir un fleuve : par un pont, ou en radeaux si la flèche passe l'eau à cet endroit */
   wade(a, i, d, t) {
     const j = this.across(i, d); if (j < 0 || !this.prey(a, this.owner[j])) return; const x = j % this.w, y = (j / this.w) | 0; let bridge = 0; for (let r = i + d; this.riv[r]; r += d) if (this.brg[r]) bridge = 1;
@@ -347,8 +349,10 @@ class Game {
     return true;
   }
   /* Deux offensives qui se rencontrent se battent en rase campagne */
+  /* Une offensive sans flèche tient toute la frontière commune */
+  reachOf(a) { return a.path ? a.hw : Math.max(a.hw, this.borders(a.from, a.to) * 0.35); }
   clash() {
-    const L = this.attacks; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j]; if (a.to !== b.from || b.to !== a.from || !a.to) continue; const d = Math.hypot(a.cx - b.cx, a.cy - b.cy); if (d > 10 + (a.hw + b.hw) * 0.7) continue; const m = Math.min(a.troops, b.troops, 4 + Math.min(a.troops, b.troops) * 0.09), A = this.players[a.from], B = this.players[b.from]; a.troops -= m; b.troops -= m; A.lost += m; B.lost += m; A.slain += m; B.slain += m; a.melee = b.melee = this.tick; }
+    const L = this.attacks; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j]; if (a.to !== b.from || b.to !== a.from || !a.to) continue; const d = Math.hypot(a.cx - b.cx, a.cy - b.cy); if (d > 10 + (this.reachOf(a) + this.reachOf(b)) * 0.7) continue; const m = Math.min(a.troops, b.troops, 4 + Math.min(a.troops, b.troops) * 0.09), A = this.players[a.from], B = this.players[b.from]; a.troops -= m; b.troops -= m; A.lost += m; B.lost += m; A.slain += m; B.slain += m; a.melee = b.melee = this.tick; }
   }
   fall(D, by) {
     if (!D.alive) return; D.alive = false; D.suz = 0; if (by) { by.gold += D.gold * 0.6 + 100; by.kills++; } D.gold = 0; D.pop = 0; D.rank = this.players.filter(p => p && p.alive && p.kind !== 'minor').length + 1;

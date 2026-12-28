@@ -1,6 +1,7 @@
 /* Féodalis — intelligence artificielle des royaumes et des petits seigneurs.
    Elle joue avec les mêmes ordres et les mêmes règles que le joueur : pas de triche sur la vision ni les coûts,
-   seule la croissance change avec la difficulté. Comme le joueur, elle trace des flèches. */
+   seule la croissance change avec la difficulté. Sur les terres libres, elle avance de tous les côtés ;
+   elle ne tire une flèche que pour viser quelque chose : une ville à prendre, un fleuve à passer. */
 (function (root) {
 'use strict';
 const { R } = root.Feodalis;
@@ -21,23 +22,30 @@ const inside = (g, p) => { const b = p.box; for (let k = 0; k < 12; k++) { const
 
 /* Choisir une flèche vers « to » : vers une ville si possible, sinon vers les meilleures terres */
 function aim(g, p, to, troops) {
-  const deep = Math.max(16, Math.min(130, troops / g.lossPer(p.id, to, troops) / (2 * g.breadth(troops)) * 1.05)); let best = null, bs = -1e9;
+  const deep = Math.max(16, Math.min(130, troops / g.lossPer(p.id, to, troops) / (2 * g.breadth(troops)) * 1.05)); let best = null, bs = -1e9, town = false;
   const T = []; for (const b of g.blds) if (b && b.type === 'ville' && b.owner === to) T.push([b, Math.hypot(b.x - p.cx, b.y - p.cy)]); T.sort((a, b) => a[1] - b[1]);
   for (let k = 0; k < 14; k++) {
     const o = inside(g, p), t = k < 6 && T[k >> 1]; let a = g.rnd() * 6.2832; if (t) a = Math.atan2(t[0].y - o[1], t[0].x - o[0]); const dx = Math.cos(a), dy = Math.sin(a), r = ray(g, p, o[0], o[1], dx, dy, 900); if (!r || r[2] !== to) continue;
     let s = g.rnd() * 6, len = deep; if (t) { const d = Math.hypot(t[0].x - r[0], t[0].y - r[1]); s += 40 - d * 0.35 + Math.min(20, t[0].pop / 200); if (d < deep) len = d + 4; }
     for (let q = 6; q < len; q += 7) { const X = r[0] + dx * q | 0, Y = r[1] + dy * q | 0; if (X < 1 || Y < 1 || X >= g.w || Y >= g.h) { s -= 12; break; } const i = Y * g.w + X; if (g.owner[i] !== to || g.ter[i] < 2 && !g.riv[i]) { s -= 3; continue; } s += 1.6 * R.fert[g.look[i]] - (g.riv[i] ? 4 : 0) - R.cost[g.look[i]] * 0.4; }
-    if (s > bs) { bs = s; best = [[r[0] - dx * 2, r[1] - dy * 2], [r[0] + dx * len, r[1] + dy * len]]; }
+    if (s > bs) { bs = s; town = !!t && len < deep; best = [[r[0] - dx * 2, r[1] - dy * 2], [r[0] + dx * len, r[1] + dy * len]]; }
   }
-  return best;
+  if (best) best.town = town; return best;
 }
-function strike(g, p, to, troops) { const w = aim(g, p, to, troops); return (w && g.attack(p.id, to, troops, w)) || g.attack(p.id, to, troops); }
+/* S'étendre : sur toute la frontière. Quand un fleuve ferme toutes les routes, une flèche le franchit. */
+function grow(g, p, troops) { return g.attack(p.id, 0, troops) || arrow(g, p, 0, troops); }
+function arrow(g, p, to, troops) { const w = aim(g, p, to, troops); return w && g.attack(p.id, to, troops, w); }
+/* Faire la guerre : une flèche s'il y a une ville à prendre à portée, sinon toute la frontière avance */
+function strike(g, p, to, troops) {
+  const w = g.players[to].kind === 'minor' ? null : aim(g, p, to, troops);
+  return (w && w.town && g.attack(p.id, to, troops, w)) || g.attack(p.id, to, troops) || arrow(g, p, to, troops);
+}
 
 function minor(g, p) {
   p.think = g.tick + (90 + (g.rnd() * 90 | 0)) / g.pace | 0;
-  if (p.cells < R.minor.max && p.pop > p.cap * 0.42 && g.borders(p.id, 0) && !g.attacks.some(a => a.from === p.id)) return void strike(g, p, 0, p.pop * 0.22);
+  if (p.cells < R.minor.max && p.pop > p.cap * 0.42 && g.borders(p.id, 0) && !g.attacks.some(a => a.from === p.id)) return void grow(g, p, p.pop * 0.22);
   const foe = g.attacks.filter(a => a.to === p.id).sort((a, b) => b.troops - a.troops)[0];
-  if (foe && p.pop > p.cap * 0.2 && g.rnd() < 0.6 && !g.attacks.some(a => a.from === p.id && a.to === foe.from)) g.attack(p.id, foe.from, p.pop * 0.25, [[foe.cx, foe.cy]]);
+  if (foe && p.pop > p.cap * 0.2 && g.rnd() < 0.6 && !g.attacks.some(a => a.from === p.id && a.to === foe.from)) g.attack(p.id, foe.from, p.pop * 0.25);
 }
 
 function buildings(g, p, ns) {
@@ -64,10 +72,10 @@ function think(g, p) {
   const foes = g.attacks.filter(a => a.to === p.id).sort((a, b) => b.troops - a.troops);
   if (foes.length && fill > 0.15 && !g.attacks.some(a => a.from === p.id && a.to === foes[0].from)) {
     const f = foes[0]; if (f.troops > p.pop * 1.3 && g.rnd() < 0.35 && !g.allied(p.id, f.from)) g.offerPact(p.id, f.from);
-    if (g.attack(p.id, f.from, Math.min(p.pop * 0.45, f.troops * 1.15), [[f.cx, f.cy]])) return;
+    if (g.attack(p.id, f.from, Math.min(p.pop * 0.45, f.troops * 1.15))) return;
   }
   // 2. s'étendre sur les terres libres
-  if (free > 3 && fill > 0.3 && g.attacks.filter(a => a.from === p.id && !a.to).length < 2) strike(g, p, 0, p.pop * (0.16 + 0.1 * p.trait.bold));
+  if (free > 3 && fill > 0.3 && !g.attacks.some(a => a.from === p.id && !a.to && a.troops > p.pop * 0.3)) grow(g, p, p.pop * (0.16 + 0.1 * p.trait.bold));
   // 3. bâtir
   if (g.rnd() < 0.5) buildings(g, p, ns);
   // 4. diplomatie

@@ -16,4 +16,4 @@ Jeu de conquête médiéval en temps réel, en français, sur six vraies cartes.
 
 **Polices** (OFL) : Almendra, Almendra SC, Pirata One, Metamorphous, UnifrakturCook, Caudex, MedievalSharp.
 
-Code, villes, cartes peintes et textures : originaux.
+Code, pixel art, cartes peintes et textures : originaux.
