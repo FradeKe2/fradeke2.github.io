@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Almendra:ital,wght@0,400;0,700;1,400&family=Almendra+SC&family=Metamorphous&family=Pirata+One&family=UnifrakturCook:wght@700&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caudex:wght@400;700&family=MedievalSharp&text=0123456789&display=swap">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=3">
 </head>
 <body class="in-menu">
 <canvas id="map"></canvas><canvas id="over"></canvas><div id="ombre"></div>
@@ -30,6 +30,7 @@
   <div class="f">Emblème</div><div id="charges" role="group" aria-label="Emblème du blason"></div>
   <div class="f">Carte</div><div id="maps"></div>
   <div class="f">Difficulté</div><div id="diff" role="group" aria-label="Difficulté"></div>
+  <div class="f">Durée de la partie</div><div id="pace" role="group" aria-label="Durée de la partie"></div>
   <label class="f" for="minors">Petits seigneurs <b id="minorsN"></b></label><input id="minors" type="range" min="0" max="48" step="4">
   <button id="play" class="btn rouge large grand">Choisir mon emplacement</button>
   <div class="row links"><button id="howto" class="link">Comment jouer</button><button id="credits" class="link">Crédits</button><button id="sonM" class="link">Son</button></div>
@@ -57,15 +58,16 @@
 <div id="modal" hidden><div class="fenetre"><i class="faite"></i><div class="cadre velin" role="dialog" aria-modal="true" tabindex="-1"></div></div></div>
 <div id="boot"><p>On déroule la carte…</p></div>
 
-<script src="maps/index.js"></script>
-<script src="js/sim.js"></script>
-<script src="js/towns.js"></script>
-<script src="js/ai.js"></script>
-<script src="js/icones.js"></script>
-<script src="js/blason.js"></script>
-<script src="js/village.js"></script>
-<script src="js/render.js"></script>
-<script src="js/audio.js"></script>
-<script src="js/ui.js"></script>
+<script src="maps/index.js?v=3"></script>
+<script src="js/sim.js?v=3"></script>
+<script src="js/towns.js?v=3"></script>
+<script src="js/ai.js?v=3"></script>
+<script src="js/icones.js?v=3"></script>
+<script src="js/blason.js?v=3"></script>
+<script src="js/village.js?v=3"></script>
+<script src="js/armee.js?v=3"></script>
+<script src="js/render.js?v=3"></script>
+<script src="js/audio.js?v=3"></script>
+<script src="js/ui.js?v=3"></script>
 </body>
 </html>
