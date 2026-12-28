@@ -6,9 +6,11 @@
    Un canevas 2D par-dessus porte les noms, les flèches et les écussons. */
 (function (root) {
 'use strict';
-const { R } = root.Feodalis, PX = root.FeodalisPixel, { TX } = PX, { K, U } = root.FeodalisVillages;
+const { R } = root.Feodalis, PX = root.FeodalisPixel, { TX } = PX, { K, U, shore, moat } = root.FeodalisVillages;
 /* Laines teintes : garance, guède, gaude, noix… une couleur bien distincte par royaume */
 const DYES = [[178,52,42],[45,92,140],[214,160,44],[92,126,62],[122,62,112],[214,112,52],[58,138,134],[158,120,72],[84,74,140],[196,88,110],[134,150,58],[40,70,92],[190,136,150],[106,60,40],[108,156,190],[150,40,70],[60,104,66],[226,190,110],[120,110,150],[176,96,60],[74,122,160],[150,160,120],[92,40,60],[200,150,80],[48,112,104],[164,76,140],[110,130,100],[136,86,50]];
+/* Fondu : 0 sous a, 1 au-dessus de b. Rien n'entre en scène d'un coup quand on change de hauteur. */
+const fondu = (z, a, b) => { const t = Math.max(0, Math.min(1, (z - a) / (b - a))); return t * t * (3 - 2 * t); }, PETITS = /^(gens|fumee|mouton|cogue|s\d)/;
 const css = (c, k = 1, a = 1) => `rgba(${c.map(v => Math.min(255, v * k) | 0).join(',')},${a})`;
 
 const VS = `#version 300 es
@@ -28,7 +30,7 @@ vec3 ground(int t){
 void main(){
   vec2 p=uOrg+gl_FragCoord.xy*uPx,uv=p/uMap;float px=uPx;
   // le décor s'estompe quand on prend de la hauteur
-  vec4 dc=texelFetch(uDec,ivec2(gl_FragCoord.xy),0)*mix(1.,.40,smoothstep(6.5,1.7,uC));
+  vec4 dc=texelFetch(uDec,ivec2(gl_FragCoord.xy),0)*mix(1.,.64,smoothstep(6.,1.6,uC));
   vec2 pw=p+(vec2(ns(p*.9),ns(p*.9+17.3))-.5)*.7;
   vec2 c=floor(pw),f=pw-c;vec3 wx=vec3(.5*(1.-f.x)*(1.-f.x),.75-(f.x-.5)*(f.x-.5),.5*f.x*f.x),wy=vec3(.5*(1.-f.y)*(1.-f.y),.75-(f.y-.5)*(f.y-.5),.5*f.y*f.y);
   ivec2 M=ivec2(uMap)-1;int id[9];float w[9];float land=0.,lake=0.,forest=0.;vec3 g=vec3(0);float fresh=0.;
@@ -48,22 +50,22 @@ void main(){
     // liserés du rivage, à la manière des vieilles cartes, et écume
     float a=abs(fract(d*.42-uT*.03)-.5);col+=smoothstep(.09+px*.2,.02,a)*smoothstep(7.,1.,d)*.075*step(.2,d)*(1.-step(.3,lake));col=mix(col,vec3(.80,.88,.86),smoothstep(.75,.1,d+ns(p*2.3+uT*.12)*.6)*.38*smoothstep(1.5,6.,uZ));
     if(out_){float e=max(max(-p.x,p.x-uMap.x),max(-p.y,p.y-uMap.y));col=mix(vec3(.045,.115,.185),vec3(.03,.065,.105),smoothstep(0.,40.,e));}
-    if(uLow>.5)col=floor(col*44.+.5)/44.;o=vec4(col*(1.-dc.a)+dc.rgb,1);return;}
+    col=mix(col,floor(col*44.+.5)/44.,uLow);o=vec4(col*(1.-dc.a)+dc.rgb,1);return;}
   g/=land;float city=texture(uCity,uv).r;g=mix(g,mix(vec3(.72,.71,.44),vec3(.74,.67,.46),uSea.z),smoothstep(.15,.7,city)*.8);
   // arbres au plus près
   float bois=0.;
   if(uZ>5.){float sh=0.,tr=0.;vec3 tc=vec3(0);vec2 b=floor(p*1.25);
     for(int k=0;k<9;k++){vec2 q=b+vec2(k%3-1,k/3-1);vec2 ce=(q+.25+.5*vec2(h1(q),h1(q+9.)))/1.25;int tt=int(texelFetch(uTer,clamp(ivec2(ce),ivec2(0),M),0).r);if(tt!=3&&!((tt==2||tt==4)&&h1(q+31.)>.972)||tt==3&&ns(ce*.42+7.)<.20||texture(uCity,ce/uMap).r>.3||texture(uRiv,ce/uMap).r>.15)continue;float r=.30+.16*h1(q+4.);vec2 v=p-ce;
-      sh=max(sh,uLow>.5?step(length(v-vec2(.16,.2)),r):smoothstep(r+.1,r-.1,length(v-vec2(.16,.2))));float al2=clamp((texture(uElev,ce/uMap).r-.376)/.624,0.,1.);bool pin=h1(q+17.)<smoothstep(.10,.30,al2)*.95;if(uLow>.5&&abs(v.x)<1.05/uTX&&v.y>r*.6&&v.y<r+2.4/uTX){tc=vec3(.42,.29,.20)*(v.x<0.?1.1:.7);tr=1.;}float dd=length(v)*(.86+.34*ns(normalize(v+1e-4)*1.7+q*3.7));if(pin){float y=(v.y+r*1.75)/(r*2.7),wd=r*(.18+.82*y)*(.72+.28*fract(y*3.01));dd=y<0.||y>1.?9.:abs(v.x)<=wd?r*min(.98,abs(v.x)/wd):9.;}float m=uLow>.5?step(dd,r):smoothstep(r+px,r-px,dd);if(m>0.){float li=.72+.55*clamp(dot(v,vec2(-.6,-.7))/r*.7+.4,0.,1.);if(uLow>.5){li=floor((li+(h1(floor(p*uTX))-.5)*.26)*6.)/6.;if(dd>r-px*1.15)li*=dot(v,vec2(.6,.7))>0.?.58:.78;}vec3 base=mix(mix(vec3(.30,.46,.25),vec3(.27,.41,.24),uSea.y),mix(vec3(.72,.40,.16),vec3(.62,.50,.18),h1(q+2.)),uSea.z*.85);if(pin)base=vec3(.21,.37,.28);base*=(.84+.3*h1(q+13.))*(.86+.3*ns(ce*.16+3.));base=mix(base,vec3(.42,.42,.38),uSea.w*.55);if(uLow<.5)base*=.9+.25*smoothstep(.0,.6,ns(v*13.+q*3.));tc=mix(tc,base*li,m);tr=max(tr,m);}}
+      float so=length(v-vec2(.16,.2));sh=max(sh,mix(smoothstep(r+.1,r-.1,so),step(so,r),uLow));float al2=clamp((texture(uElev,ce/uMap).r-.376)/.624,0.,1.);bool pin=h1(q+17.)<smoothstep(.10,.30,al2)*.95;if(uLow>0.&&abs(v.x)<1.05/uTX&&v.y>r*.6&&v.y<r+2.4/uTX){vec3 fu=vec3(.42,.29,.20)*(v.x<0.?1.1:.7);tc=tr>0.?mix(tc,fu,uLow):fu;tr=max(tr,uLow);}float dd=length(v)*(.86+.34*ns(normalize(v+1e-4)*1.7+q*3.7));if(pin){float y=(v.y+r*1.75)/(r*2.7),wd=r*(.18+.82*y)*(.72+.28*fract(y*3.01));dd=y<0.||y>1.?9.:abs(v.x)<=wd?r*min(.98,abs(v.x)/wd):9.;}float m=mix(smoothstep(r+px,r-px,dd),step(dd,r),uLow);if(m>0.){float li=.72+.55*clamp(dot(v,vec2(-.6,-.7))/r*.7+.4,0.,1.);if(uLow>0.){float l2=floor((li+(h1(floor(p*uTX))-.5)*.26)*6.)/6.;if(dd>r-1.15/uTX)l2*=dot(v,vec2(.6,.7))>0.?.58:.78;li=mix(li,l2,uLow);}vec3 base=mix(mix(vec3(.30,.46,.25),vec3(.27,.41,.24),uSea.y),mix(vec3(.72,.40,.16),vec3(.62,.50,.18),h1(q+2.)),uSea.z*.85);if(pin)base=vec3(.21,.37,.28);base*=(.84+.3*h1(q+13.))*(.86+.3*ns(ce*.16+3.));base=mix(base,vec3(.42,.42,.38),uSea.w*.55);base*=mix(.9+.25*smoothstep(.0,.6,ns(v*13.+q*3.)),1.,uLow);tc=mix(tc,base*li,m);tr=max(tr,m);}}
     float zf=smoothstep(5.,8.,uZ);g=mix(g,g*.72,sh*zf);g=mix(g,tc,tr*zf);bois=tr*zf;}
   // neige : altitude + hiver
   float alt=clamp((elev-.376)/.624,0.,1.);alt*=alt;float lat=1.-uv.y;
-  float snow=smoothstep(.60,.80,alt+ns(p*.6)*.10);float wi=uSea.w*smoothstep(.15,.62,alt*1.4+lat*.62+fb(p*.10)*.40-.145);snow=max(snow,wi*.82);if(uLow>.5)snow=clamp(floor(snow*7.+h1(floor(p*uTX)+11.)*.9)/7.,0.,1.);
+  float snow=smoothstep(.60,.80,alt+ns(p*.6)*.10);float wi=uSea.w*smoothstep(.15,.62,alt*1.4+lat*.62+fb(p*.10)*.40-.145);snow=max(snow,wi*.82);if(uLow>0.)snow=mix(snow,clamp(floor(snow*7.+h1(floor(p*uTX)+11.)*.9)/7.,0.,1.),uLow);
   vec3 cover=mix(g,vec3(.93,.94,.93),snow*(1.-.6*bois));
-  float relief=mix(1.,shade,.95-.33*smoothstep(8.,16.,uC));if(uLow>.5)relief=(floor(relief*15.+h1(floor(p*uTX)+5.)*.8)+.1)/15.;vec3 light=mix(vec3(.62,.66,.78),vec3(1.06,1.04,.98),clamp(relief*.62-.05,0.,1.)*1.)*(.42+.62*relief);col=cover*light;
-  float gr=fb(p*1.9);if(uLow>.5)gr=(floor(gr*7.+h1(floor(p*uTX)+3.)*.8)+.2)/7.;col*=1.+(gr-.5)*.15*smoothstep(.7,2.6,uZ);
+  float relief=mix(1.,shade,.95-.33*smoothstep(8.,16.,uC));if(uLow>0.)relief=mix(relief,(floor(relief*15.+h1(floor(p*uTX)+5.)*.8)+.1)/15.,uLow);vec3 light=mix(vec3(.62,.66,.78),vec3(1.06,1.04,.98),clamp(relief*.62-.05,0.,1.)*1.)*(.42+.62*relief);col=cover*light;
+  float gr=fb(p*1.9);if(uLow>0.)gr=mix(gr,(floor(gr*7.+h1(floor(p*uTX)+3.)*.8)+.2)/7.,uLow);col*=1.+(gr-.5)*.15*smoothstep(.7,2.6,uZ);
   // de près : touffes d'herbe, fleurs et cailloux, dessinés au pixel
-  if(uLow>.5&&snow<.4){vec2 T=floor(p*uTX),b=floor(T/9.),l=T-b*9.-floor(vec2(h1(b+5.),h1(b+8.))*6.);float hh=h1(b),k=smoothstep(8.,14.,uC);
+  if(uLow>0.&&snow<.4){vec2 T=floor(p*uTX),b=floor(T/9.),l=T-b*9.-floor(vec2(h1(b+5.),h1(b+8.))*6.);float hh=h1(b),k=smoothstep(8.,14.,uC)*uLow;
     if(hh>.76){bool a=(l.y==1.&&(l.x==0.||l.x==2.))||(l.y==2.&&l.x==1.);if(a)col*=mix(1.,.76,k);else if(l.y==0.&&(l.x==0.||l.x==2.)&&hh>.88)col*=mix(1.,1.14,k);}
     else if(hh<.035&&l.x>=0.&&l.y>=0.&&l.x<3.&&l.y<2.)col=mix(col,vec3(.62,.60,.57)*(l.y<1.&&l.x<2.?1.12:.72),k*.9);}
   // territoires
@@ -85,14 +87,15 @@ void main(){
   float rv=texture(uRiv,uv).r;if(rv>.02){float far=smoothstep(1.8,.8,uC);float bk=smoothstep(.06,.26,rv);col=mix(col,vec3(.16,.20,.14),bk*.62);
     vec3 wa=mix(vec3(.17,.40,.48),vec3(.72,.82,.84),uSea.w*.6*lat);float zz=smoothstep(4.,11.,uZ);wa*=1.+zz*(.22*(ns(p*vec2(2.1,2.1)+vec2(uT*.35,uT*.21))-.5)+.12*(ns(p*5.3-vec2(uT*.4,uT*.15))-.5));wa=mix(wa,vec3(.80,.90,.90),zz*.30*smoothstep(.66,.84,ns(p*3.1+vec2(-uT*.5,uT*.33))));
     col=mix(col,wa,smoothstep(mix(.26,.12,far),mix(.44,.40,far),rv)*.97);}
-  if(uLow>.5)col=floor(col*32.+.5)/32.;
+  col=mix(col,floor(col*32.+.5)/32.,uLow);
   col=col*(1.-dc.a)+dk;
   o=vec4(pow(clamp(col,0.,1.),vec3(.97)),1);}`;
 
 /* ---------- Tuiles : une ville, un château ---------- */
+/* Filet : une image absente ou incomplète se lit noire et opaque, alors que le coin d'une vraie tuile est toujours vide. Coin plein, rien n'est dessiné. */
 const VT = `#version 300 es
-uniform vec4 uBox;uniform vec2 uRes;out vec2 q;
-void main(){q=vec2(gl_VertexID&1,gl_VertexID>>1);gl_Position=vec4((uBox.xy+q*uBox.zw)/uRes*2.-1.,0,1);}`;
+uniform vec4 uBox;uniform vec2 uRes;uniform sampler2D uTex;out vec2 q;
+void main(){q=vec2(gl_VertexID&1,gl_VertexID>>1);gl_Position=textureLod(uTex,vec2(0),0.).a>.5?vec4(2,2,2,1):vec4((uBox.xy+q*uBox.zw)/uRes*2.-1.,0,1);}`;
 const FT = `#version 300 es
 precision highp float;uniform sampler2D uTex;uniform float uA;in vec2 q;out vec4 o;void main(){o=texture(uTex,q)*uA;}`;
 /* ---------- Routes et ponts : chaque pixel de terrain sait s'il est sur la chaussée ---------- */
@@ -106,8 +109,8 @@ void main(){vec2 p=uOrg+gl_FragCoord.xy*uPx,d=b-a;float n=max(length(d),1e-4);d/
   if(uKind>=5){ // ponts : bois ou pierre, tabliers, parapets et ombre sur l'eau
     if(u<0.||u>n)discard;bool st=uKind==6;if(uPass==0){vec2 z=p-vec2(0.,2.5/uTX)-a;float vz=dot(z,vec2(-d.y,d.x)),uz=dot(z,d);if(abs(vz)>hw||uz<0.||uz>n)discard;o=vec4(vec3(.05,.05,.12)*.45,.45)*uA;return;}
     if(abs(v)>hw)discard;float ed=step(hw-1.4/uTX,abs(v));c=st?vec3(.80,.75,.66):vec3(.68,.50,.31);c*=st?(mod(floor(s)+2.*floor((v+4.)*uTX/2.),5.)<1.?.80:.96+.1*r):(mod(floor(s),2.)<1.?.80:1.);if(ed>.5)c=(st?vec3(.90,.86,.78):vec3(.50,.34,.21))*(v*sign(d.x+1e-5)<0.?1.08:.72);c=mix(c,vec3(.90,.92,.95),uSn*(1.-ed)*.5);o=vec4(c,1)*uA;return;}
-  float jit=uLow>.5?(r-.5)/uTX*1.1:0.;if(uPass==0)hw+=1./uTX;if(uLow>.5){if(e>hw+jit)discard;}else{al=smoothstep(hw+uPx*.6,hw-uPx*.6,e);if(al<=0.)discard;}
-  if(uKind==1){if(uPass==0)discard;if(uLow>.5&&(h1(floor(T/3.))<.22||r<.12))discard;c=vec3(.58,.44,.28)*(r>.8?1.12:1.);al*=.86;}
+  float jit=(r-.5)/uTX*1.1*uLow;if(uPass==0){hw+=1./uTX;al=uLow;}al*=mix(smoothstep(hw+uPx*.6,hw-uPx*.6,e),step(e,hw+jit),uLow);if(al<=0.)discard;
+  if(uKind==1){if(uPass==0)discard;if(h1(floor(T/3.))<.22||r<.12)al*=1.-uLow;if(al<=0.)discard;c=vec3(.58,.44,.28)*(r>.8?1.12:1.);al*=.86;}
   else if(uKind==2){c=uPass==0?vec3(.46,.34,.21):vec3(.71,.56,.36)*(abs(abs(v)-.09)<.05?.84:1.)*(r>.85?1.1:r<.1?.88:1.);if(uPass==0)al*=.55;}
   else if(uKind==3){c=uPass==0?vec3(.48,.36,.22):vec3(.85,.73,.52)*(abs(abs(v)-.11)<.045?.88:1.)*(r>.88?1.08:r<.08?.86:1.);if(uPass==0)al*=.8;}
   else{c=uPass==0?vec3(.33,.28,.27):vec3(.72,.68,.61)*(mod(T.x+mod(floor(T.y/2.),2.)*2.,4.)<1.||mod(T.y,2.)<1.&&r<.3?.88:r>.88?1.07:1.);}
@@ -124,29 +127,31 @@ precision highp float;uniform sampler2D uSrc;uniform vec2 uOut,uOff,uSize,uWo;un
 float h1(vec2 p){vec3 a=fract(vec3(p.xyx)*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
 float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
 const mat2 RO=mat2(.8,.6,-.6,.8);float cl(vec2 p){p=p*vec2(.0105,.0148)+vec2(uT*.0065,uT*.0021);float a=ns(p);p=RO*p*2.1+vec2(3.1,uT*.004);a+=.55*ns(p);p=RO*p*2.2+1.7;a+=.3*ns(p);p=RO*p*2.3;a+=.16*ns(p);return smoothstep(.52,.82,a/2.01);}
-void main(){vec2 s=vec2(gl_FragCoord.x,uOut.y-gl_FragCoord.y),t=uOff+s/uTs-.5,i=floor(t),f=clamp((t-i-.5)*uTs+.5,0.,1.);vec3 c=texture(uSrc,(i+.5+f)/uSize).rgb;
+void main(){vec2 s=vec2(gl_FragCoord.x,uOut.y-gl_FragCoord.y),t=uOff+s/uTs-.5,i=floor(t),f=clamp((t-i-.5)*(uTs+.5*clamp(2.-uTs,0.,1.))+.5,0.,1.);vec3 c=texture(uSrc,(i+.5+f)/uSize).rgb;
   float A=smoothstep(4.6,1.5,uC);if(A>.003){vec2 p=uWo+s/uZd;float n=cl(p),h=cl(p-vec2(9.,13.));c*=1.-.17*A*h*(1.-n);c=mix(c,vec3(.94,.955,.96),n*.36*A);vec2 d=s/uOut-.5;c=mix(c,vec3(.80,.85,.88),A*(.07+.34*smoothstep(.30,.80,length(d*vec2(1.,.92)))*(.55+.45*n)));}
   o=vec4(c,1);}`;
 
 class Renderer {
   constructor(gl, over) {
     this.cv = gl; this.ov = over; this.ctx = over.getContext('2d'); const G = this.gl = gl.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
-    if (!G) throw new Error('webgl2'); this.cam = { x: 300, y: 250, z: 2 }; this.goal = null; this.scale = 1; this.season = [1, 0, 0, 0]; this.fx = []; this.labels = []; this.hover = -1; this.sel = -1; this.fresh = []; this.vil = new root.FeodalisVillages.Villages(); this.army = new root.FeodalisArmees.Armies(); this.sp = [];
+    if (!G) throw new Error('webgl2'); this.cam = { x: 300, y: 250, z: 2 }; this.goal = null; this.scale = 1; this.season = [1, 0, 0, 0]; this.fx = []; this.labels = []; this.hover = -1; this.sel = -1; this.fresh = []; this.vil = new root.FeodalisVillages.Villages(); this.army = new root.FeodalisArmees.Armies(); this.sp = []; this.plafond = 64e6; this.repos = this.loin = this.balai = 0;
     const sh = (t, s) => { const o = G.createShader(t); G.shaderSource(o, s); G.compileShader(o); if (!G.getShaderParameter(o, G.COMPILE_STATUS) && !G.isContextLost()) throw new Error(G.getShaderInfoLog(o)); return o; };
     const prog = (v, f, units = {}) => { const P = G.createProgram(); G.attachShader(P, sh(G.VERTEX_SHADER, v)); G.attachShader(P, sh(G.FRAGMENT_SHADER, f)); G.linkProgram(P); G.useProgram(P); const u = { P }, n = G.getProgramParameter(P, G.ACTIVE_UNIFORMS) || 0; for (let i = 0; i < n; i++) { const a = G.getActiveUniform(P, i).name; u[a] = G.getUniformLocation(P, a); } for (const k in units) G.uniform1i(u[k], units[k]); return u; };
     this.init = () => {
-      this.gen = (this.gen || 0) + 1; this.u = prog(VS, FS, { uOwn: 0, uTer: 1, uElev: 2, uShade: 3, uRiv: 4, uCoast: 5, uPal: 6, uCity: 7, uDec: 8 }); this.uT = prog(VT, FT, { uTex: 11 }); this.uR = prog(VR, FR); this.uP = prog(VP, FP, { uBase: 9, uMask: 10 }); this.uF = prog(VS, FC, { uSrc: 12 }); this.tx = []; this.tiles2 = new Set(); this.fb = null;
+      this.gen = (this.gen || 0) + 1; this.u = prog(VS, FS, { uOwn: 0, uTer: 1, uElev: 2, uShade: 3, uRiv: 4, uCoast: 5, uPal: 6, uCity: 7, uDec: 8 }); this.uT = prog(VT, FT, { uTex: 11 }); this.uR = prog(VR, FR); this.uP = prog(VP, FP, { uBase: 9, uMask: 10 }); this.uF = prog(VS, FC, { uSrc: 12 }); this.tx = []; this.fb = null; for (const e of this.tiles2 || []) e.tex = null; this.tiles2 = new Set(); this.voies = new Set(); this.poids = 0;
       this.vao = G.createVertexArray(); this.vaoR = G.createVertexArray(); this.vaoP = G.createVertexArray(); this.vbo = G.createBuffer(); this.inst = new Float32Array(12 * 512); G.bindVertexArray(this.vaoP); G.bindBuffer(G.ARRAY_BUFFER, this.vbo); for (let i = 0; i < 3; i++) { G.enableVertexAttribArray(i); G.vertexAttribPointer(i, 4, G.FLOAT, false, 48, i * 16); G.vertexAttribDivisor(i, 1); } G.bindVertexArray(this.vaoR); for (let i = 0; i < 2; i++) { G.enableVertexAttribArray(i); G.vertexAttribDivisor(i, 1); } G.bindVertexArray(this.vao);
       const A = PX.atlas; G.pixelStorei(G.UNPACK_ALIGNMENT, 1); for (const [i, f, m, d] of [[9, G.RGBA8, G.RGBA, A.base], [10, G.R8, G.RED, A.mask]]) { const t = G.createTexture(); G.activeTexture(G.TEXTURE0 + i); G.bindTexture(G.TEXTURE_2D, t); G.texImage2D(G.TEXTURE_2D, 0, f, A.w, A.h, 0, m, G.UNSIGNED_BYTE, d); G.texParameteri(G.TEXTURE_2D, G.TEXTURE_MAX_LEVEL, 3); G.generateMipmap(G.TEXTURE_2D); G.texParameteri(G.TEXTURE_2D, G.TEXTURE_MIN_FILTER, G.LINEAR_MIPMAP_LINEAR); G.texParameteri(G.TEXTURE_2D, G.TEXTURE_MAG_FILTER, G.NEAREST); this.tx[i] = t; }
     };
-    this.init(); gl.addEventListener('webglcontextlost', e => e.preventDefault()); gl.addEventListener('webglcontextrestored', () => { this.init(); if (this.g) this.setGame(this.g, this.colors, this.imgs); });
+    this.init(); gl.addEventListener('webglcontextlost', e => e.preventDefault()); gl.addEventListener('webglcontextrestored', () => { this.init(); if (this.g) { const a = this.arms; this.setGame(this.g, this.colors, this.imgs); this.arms = a; } });
     this.resize();
   }
-  resize() { const d = Math.min(2, devicePixelRatio || 1); this.W = innerWidth; this.H = innerHeight; this.dpr = d; const s = d * this.scale; this.cv.width = Math.round(this.W * s); this.cv.height = Math.round(this.H * s); this.ov.width = Math.round(this.W * d); this.ov.height = Math.round(this.H * d); }
+  /* Changer la taille d'un canevas l'efface : on attend l'image suivante, qui le repeint aussitôt. Sinon, un éclair noir. */
+  resize() { this.W = innerWidth; this.H = innerHeight; this.dpr = Math.min(2, devicePixelRatio || 1); this.taille = false; }
+  fit() { this.taille = true; const d = this.dpr, s = d * this.scale; this.cv.width = Math.round(this.W * s); this.cv.height = Math.round(this.H * s); this.ov.width = Math.round(this.W * d); this.ov.height = Math.round(this.H * d); }
   tex(i, W, H, ifmt, fmt, data, lin) { const G = this.gl; if (this.tx[i]) G.deleteTexture(this.tx[i]); const t = this.tx[i] = G.createTexture(); G.activeTexture(G.TEXTURE0 + i); G.bindTexture(G.TEXTURE_2D, t); G.pixelStorei(G.UNPACK_ALIGNMENT, 1); if (data instanceof Uint8Array) G.texImage2D(G.TEXTURE_2D, 0, ifmt, W, H, 0, fmt, G.UNSIGNED_BYTE, data); else G.texImage2D(G.TEXTURE_2D, 0, ifmt, fmt, G.UNSIGNED_BYTE, data); const f = lin ? G.LINEAR : G.NEAREST; G.texParameteri(G.TEXTURE_2D, G.TEXTURE_MIN_FILTER, f); G.texParameteri(G.TEXTURE_2D, G.TEXTURE_MAG_FILTER, f); G.texParameteri(G.TEXTURE_2D, G.TEXTURE_WRAP_S, G.CLAMP_TO_EDGE); G.texParameteri(G.TEXTURE_2D, G.TEXTURE_WRAP_T, G.CLAMP_TO_EDGE); }
   static async images(m) { if (m.imgs) return m.imgs; const ld = s => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = s; }); return m.imgs = await Promise.all([ld(m.elev), ld(m.shade), ld(m.river)]); }
   setGame(g, colors, imgs) {
-    const G = this.gl, { w, h, n } = g; this.g = g; this.colors = colors; this.imgs = imgs; this.crest(-1); this.fx = []; this.lab = {}; this.fresh = []; for (const e of this.tiles2) { G.deleteTexture(e.tex); e.tex = null; } this.tiles2.clear();
+    const G = this.gl, { w, h, n } = g; this.g = g; this.colors = colors; this.imgs = imgs; this.crest(-1); this.fx = []; this.lab = {}; this.fresh = []; for (const q of this.voies) this.rompt(q); this.herite(g);
     this.own2 = new Uint8Array(n * 2); for (let i = 0; i < n; i++) this.own2[i * 2] = g.owner[i];
     // seules les tuiles de 64 cases qui changent repartent vers la carte graphique
     const tw = this.tw = Math.ceil(w / 64), tiles = this.tiles = new Uint8Array(tw * Math.ceil(h / 64)); this.touchT = i => { tiles[((i / w | 0) >> 6) * tw + (i % w >> 6)] = 1; }; this.army.clear();
@@ -157,7 +162,35 @@ class Renderer {
     const D = new Uint8Array(n).fill(255), Q = new Int32Array(n); let a = 0, b = 0; for (let i = 0; i < n; i++) if (g.look[i] !== 0) { D[i] = 0; Q[b++] = i; }
     while (a < b) { const i = Q[a++], v = D[i] + 16; if (v > 250) continue; const x = i % w; for (const d of [1, -1, w, -w]) { const j = i + d; if (j < 0 || j >= n || (d === 1 && x === w - 1) || (d === -1 && !x) || D[j] !== 255) continue; D[j] = v; Q[b++] = j; } }
     const S = Uint8Array.from(D); for (let i = w + 1; i < n - w - 1; i++) if (D[i]) S[i] = (D[i] * 2 + D[i + 1] + D[i - 1] + D[i + w] + D[i - w] + D[i + w + 1] + D[i - w - 1] + D[i + w - 1] + D[i - w + 1]) / 10;
-    this.tex(5, w, h, G.R8, G.RED, S, 1); this.cityKey = ''; this.cityMask(); this.palette(); this.relabel(true);
+    this.deep = S; shore(g); this.tex(5, w, h, G.R8, G.RED, S, 1); this.cityKey = ''; this.cityMask(); this.palette(); this.relabel(true);
+  }
+  /* Les images des villes. Chaque texture sait quel lieu elle peint (tex.lieu) : lâchée ou reprise par un autre, elle n'est plus jamais dessinée. */
+  tient(e, b) { return !!(e && e.tex && e.tex.lieu === b); }
+  lache(e) { const t = e.tex; if (t) { t.lieu = null; this.gl.deleteTexture(t); this.poids -= e.o; } e.tex = null; e.key = ''; this.tiles2.delete(e); }
+  rompt(q) { const G = this.gl; if (q.gen === this.gen && q.a) { G.deleteBuffer(q.a); if (q.b) G.deleteBuffer(q.b); } q.a = q.b = null; this.voies.delete(q); }
+  /* Nouvelle partie sur la même carte (on choisit encore son départ) : les mêmes villes gardent leur image, le temps d'être repeintes */
+  herite(g) {
+    const L = new Map(); for (const e of this.tiles2) L.set(e.tex.lieu.i, e); if (this.carte === g.map) for (const b of g.blds) { const e = b && L.get(b.i), o = e && e.tex.lieu; if (!o || o.type !== b.type || o.seed !== b.seed || o.cul !== b.cul) continue; L.delete(b.i); if (o !== b) { o._px = null; b._px = e; e.tex.lieu = b; e.key = ''; } }
+    for (const e of L.values()) this.lache(e); this.carte = g.map;
+  }
+  /* Une image peinte part vers la carte graphique, couleurs prémultipliées, coin vide */
+  pose(e, b, now) {
+    const G = this.gl, P = e.P, d = P.d; e.P = null; for (let i = 0; i < d.length; i += 4) { const a = d[i + 3]; if (a < 255) { d[i] = d[i] * a / 255; d[i + 1] = d[i + 1] * a / 255; d[i + 2] = d[i + 2] * a / 255; } } d[0] = d[1] = d[2] = d[3] = 0; G.activeTexture(G.TEXTURE11);
+    if (this.tient(e, b)) { G.bindTexture(G.TEXTURE_2D, e.tex); this.poids -= e.o; } else { const t = e.tex = G.createTexture(); t.lieu = b; e.ne = now; G.bindTexture(G.TEXTURE_2D, t); G.texParameteri(G.TEXTURE_2D, G.TEXTURE_WRAP_S, G.CLAMP_TO_EDGE); G.texParameteri(G.TEXTURE_2D, G.TEXTURE_WRAP_T, G.CLAMP_TO_EDGE); G.texParameteri(G.TEXTURE_2D, G.TEXTURE_MIN_FILTER, G.LINEAR_MIPMAP_LINEAR); G.texParameteri(G.TEXTURE_2D, G.TEXTURE_MAG_FILTER, G.NEAREST); }
+    G.pixelStorei(G.UNPACK_ALIGNMENT, 1); G.texImage2D(G.TEXTURE_2D, 0, G.RGBA8, P.w, P.h, 0, G.RGBA, G.UNSIGNED_BYTE, new Uint8Array(d.buffer)); G.generateMipmap(G.TEXTURE_2D); e.w = P.w; e.h = P.h; e.ox = P.ox; e.oy = P.oy; this.poids += e.o = P.w * P.h * 16 / 3; this.tiles2.add(e);
+  }
+  /* L'atelier : d'abord ce qui manque à l'écran, du centre vers les bords ; puis ce qui a vieilli (croissance, chantier, saison), l'ancienne image restant en place ;
+     enfin, sans se presser, les alentours, pour qu'une ville soit déjà peinte quand on y arrive. Plus la machine peine à peindre, plus elle se repose entre deux villes. */
+  atelier(L, now) {
+    const g = this.g, vil = this.vil, c = this.cam, t0 = performance.now(), far = b => Math.hypot(b.x - c.x, b.y - c.y), vide = [], vieux = [], peins = (b, m) => { const t = performance.now(); this.pose(vil.tile(g, b, now, m), b, now); const d = performance.now() - t; this.repos = now + 30 + d * 4; this.loin = now + 120 + d * 9; };
+    if (c.z > 0.7) for (const [b] of L) { const e = vil.tile(g, b, now); e.t = now; if (!this.tient(e, b)) vide.push(b); else if (e.key !== e.veut) { if (!e.du) e.du = now; vieux.push(b); } else e.du = 0; }
+    if (vide.length) { vide.sort((a, b) => far(a) - far(b)); for (const b of vide) { peins(b, 1); if (performance.now() - t0 > 7) break; } return; }
+    if (vieux.length) { if (now >= this.repos) { const b = vieux.reduce((a, b) => b._px.du < a._px.du ? b : a); b._px.du = 0; peins(b, 1); } return; }
+    if (now < this.loin) return; this.loin = now + 400; if (this.poids > this.plafond * 0.8) return; let q = null, n = 1e9; for (const b of g.blds) if (b && !(this.tient(b._px, b) && b._px.se === vil.here(g, b))) { const d = far(b); if (d < n) { n = d; q = b; } } if (q) { peins(q, 2); q._px.t = now; }
+  }
+  /* Le ménage : les lieux rasés, puis les images vues il y a le plus longtemps si la mémoire se remplit. Jamais une ville à l'écran. */
+  menage(now) {
+    if (now < this.balai) return; this.balai = now + 3000; const g = this.g, old = [...this.tiles2].filter(e => now - e.t > 1500).sort((a, b) => a.t - b.t); for (const e of old) { const b = e.tex.lieu; if ((b.type === 'seat' ? (g.players[b.owner] || 0)._seat !== b : g.blds[g.bAt[b.i]] !== b) || this.poids > this.plafond) this.lache(e); }
   }
   crest(id, own) { const B = root.FeodalisBlason; this.arms = this.g.players.map((p, i) => p && B ? B.armsOf(p, this.colors[i], i === id ? own : null) : null); }
   palette() { const G = this.gl, p = new Uint8Array(256 * 4); this.g.players.forEach((q, i) => { if (q) { const c = this.colors[i]; p.set([c[0], c[1], c[2], q.kind === 'minor' ? 128 : 255], i * 4); } }); this.tex(6, 256, 1, G.RGBA8, G.RGBA, p); }
@@ -199,55 +232,62 @@ class Renderer {
   pop(x, y, txt, col) { this.fx.push({ x, y, txt, col, t: performance.now() }); if (this.fx.length > 30) this.fx.shift(); }
 
   frame(now, dt, ui) {
-    const g = this.g; if (!g) return; const G = this.gl, c = this.cam;
+    const g = this.g; if (!g) return; if (!this.taille) this.fit(); const c = this.cam;
     if (this.goal) { const k = 1 - Math.exp(-dt * 5), q = this.goal; c.x += (q.x - c.x) * k; c.y += (q.y - c.y) * k; c.z *= Math.pow(q.z / c.z, k); if (Math.hypot(q.x - c.x, q.y - c.y) < 0.2 && Math.abs(q.z / c.z - 1) < 0.01) this.goal = null; this.clamp(); }
     const si = ((g.tick / R.season) | 0) % 4, fr = (g.tick % R.season) / R.season, tgt = [0, 0, 0, 0]; const bl = Math.max(0, (fr - 0.8) / 0.2) * 0.5; tgt[si] = 1 - bl; tgt[(si + 1) % 4] = bl; const e = Math.max(0, (0.2 - fr) / 0.2) * 0.5; if (e && g.tick > R.season) { tgt[si] = 1 - e; tgt[(si + 3) % 4] = e; } this.season = tgt;
-    this.sync(); this.view(); const L = this.towns(now); this.sp.length = 0; this.stage(L, now, dt, ui); this.scenery(L, now); this.ground(now, ui, tgt); this.figures(); this.toScreen(now, ui); this.overlay(now, dt, ui, L);
+    if (this.gl.isContextLost()) return; // la carte graphique a tout oublié : tout sera refait quand elle reviendra
+    this.sync(); this.view(); const L = this.towns(now); this.atelier(L, now); this.menage(now); this.sp.length = 0; this.stage(L, now, dt, ui); this.scenery(L, now, ui); this.ground(now, ui, tgt); this.figures(); this.toScreen(now, ui); this.overlay(now, dt, ui, L);
   }
   /* La grille : de près, un pixel de terrain = un pixel de l'image de travail ; de loin, l'image suit l'écran */
   view() {
-    const G = this.gl, c = this.cam, s = this.dpr * this.scale, W = this.cv.width, H = this.cv.height, V = this.V = this.V || {}; V.zd = c.z * s; V.ts = V.zd / TX; V.low = V.ts >= 1; const x0 = c.x - W / 2 / V.zd, y0 = c.y - H / 2 / V.zd; V.x0 = x0; V.y0 = y0;
+    const G = this.gl, c = this.cam, s = this.dpr * this.scale, W = this.cv.width, H = this.cv.height, V = this.V = this.V || {}; V.zd = c.z * s; V.ts = V.zd / TX; V.low = V.ts >= 1; V.grain = fondu(V.ts, 0.6, 1); const net = V.z === c.z ? Math.round : v => v, x0 = net(c.x * V.zd - W / 2) / V.zd, y0 = net(c.y * V.zd - H / 2) / V.zd; V.z = c.z; V.x0 = x0; V.y0 = y0; // à hauteur constante, la carte glisse par pixels d'écran entiers : rien ne tremble quand on la déplace
     if (V.low) { V.px = 1 / TX; V.ox = Math.floor(x0 * TX) / TX; V.oy = Math.floor(y0 * TX) / TX; V.w = Math.min(W + 2, Math.ceil(W / V.ts) + 2); V.h = Math.min(H + 2, Math.ceil(H / V.ts) + 2); } else { V.px = 1 / V.zd; V.ox = x0; V.oy = y0; V.w = W; V.h = H; V.ts = 1; }
     if (!this.fb || this.fb.w !== W + 2 || this.fb.h !== H + 2) { if (this.fb) for (const f of [this.fb.a, this.fb.b]) { G.deleteFramebuffer(f.f); G.deleteTexture(f.t); } const mk = (i, fl) => { const t = G.createTexture(); G.activeTexture(G.TEXTURE0 + i); G.bindTexture(G.TEXTURE_2D, t); G.texImage2D(G.TEXTURE_2D, 0, G.RGBA8, W + 2, H + 2, 0, G.RGBA, G.UNSIGNED_BYTE, null); for (const k of [G.TEXTURE_MIN_FILTER, G.TEXTURE_MAG_FILTER]) G.texParameteri(G.TEXTURE_2D, k, fl); for (const k of [G.TEXTURE_WRAP_S, G.TEXTURE_WRAP_T]) G.texParameteri(G.TEXTURE_2D, k, G.CLAMP_TO_EDGE); const f = G.createFramebuffer(); G.bindFramebuffer(G.FRAMEBUFFER, f); G.framebufferTexture2D(G.FRAMEBUFFER, G.COLOR_ATTACHMENT0, G.TEXTURE_2D, t, 0); return { t, f }; }; this.fb = { w: W + 2, h: H + 2, a: mk(8, G.NEAREST), b: mk(12, G.LINEAR) }; this.tx[8] = this.fb.a.t; this.tx[12] = this.fb.b.t; }
   }
   /* Villes, châteaux et manoirs visibles, du fond vers l'avant */
   towns(now) {
-    const g = this.g, z = this.cam.z, m = 13 * z + 20, L = []; for (const b of g.blds) if (b) { const [x, y] = this.toScr(b.x + 0.5, b.y + 0.5); if (x > -m && y > -m && x < this.W + m && y < this.H + m) L.push([b, x, y]); }
-    if (z > 1.6) for (const q of g.players) if (q && q.kind === 'minor' && q.alive && q.home) { const [hx, hy] = q.home, i = hy * g.w + hx; if (g.owner[i] !== q.id || g.bAt[i] >= 0 && g.blds[g.bAt[i]]) continue; const [x, y] = this.toScr(hx + 0.5, hy + 0.5); if (x < -m || y < -m || x > this.W + m || y > this.H + m) continue; q._seat = q._seat || { type: 'seat', i, x: hx, y: hy, name: q.name, lvl: 1, cul: g.culture(i), seed: i, owner: q.id, pop: 0, bld: {} }; L.push([q._seat, x, y]); }
-    if (now - (this.swept || 0) > 5000) { this.swept = now; const old = this.tiles2.size > 90 ? 4000 : 25000; for (const e of this.tiles2) if (now - e.t > old) { this.gl.deleteTexture(e.tex); e.tex = null; this.tiles2.delete(e); if (!e.P) e.key = ''; } }
+    const g = this.g, z = this.cam.z, m = 13 * z + 20, L = []; for (const b of g.blds) if (b) { let [x, y] = this.toScr(b.x + 0.5, b.y + 0.5); if (x > -m && y > -m && x < this.W + m && y < this.H + m) { if (b.type === 'fort') { const o = this.vil.perch(g, b); x += o[0] * z; y += o[1] * z; } L.push([b, x, y]); } }
+    if (z > 1.6) for (const q of g.players) if (q && q.kind === 'minor' && q.alive && q.home) { const [hx, hy] = this.toScr(...q.home), k = m + 14 * z; if (hx < -k || hy < -k || hx > this.W + k || hy > this.H + k) continue; const s = this.seat(q, now); if (!s) continue; const [x, y] = this.toScr(s.x + 0.5, s.y + 0.5); if (x > -m && y > -m && x < this.W + m && y < this.H + m) L.push([s, x, y]); }
     return L.sort((a, b) => a[2] - b[2]);
   }
+  /* Le manoir d'un petit seigneur : sur sa terre, au sec, à l'écart des villes et des frontières. Celui qui tient une ville y habite. S'il perd le lieu, il se replie. */
+  seat(q, now) {
+    if (q._seatT && now - q._seatT < 900) return q._seat; q._seatT = now; const g = this.g, w = g.w, W = shore(g), [hx, hy] = q.home, own = (x, y) => x > 2 && y > 2 && x < w - 3 && y < g.h - 3 && g.owner[y * w + x] === q.id && g.ter[y * w + x] >= 2, far = (x, y) => g.blds.every(b => !b || Math.hypot(b.x - x, b.y - y) > (b.type === 'ville' ? 11 : 6)); let s = q._seat;
+    if (g.blds.some(b => b && b.type === 'ville' && b.owner === q.id && Math.hypot(b.x - hx, b.y - hy) < 17)) return q._seat = null; if (s && own(s.x, s.y) && far(s.x, s.y)) return s;
+    let best = null, bc = 1e9; for (let v = -13; v <= 13; v++) for (let u = -13; u <= 13; u++) { const x = hx + u, y = hy + v, d = Math.hypot(u, v); if (d >= bc || d > 13 || !own(x, y) || !far(x, y)) continue; let c = d; for (let a = 0; a < 8; a++) if (!own(Math.round(x + Math.cos(a * 0.785) * 3), Math.round(y + Math.sin(a * 0.785) * 3))) c += 4; if (c >= bc || moat((a, b) => W.at(x * TX + 6 + Math.round(a), y * TX + 6 + Math.round(b)), 0, 0)) continue; bc = c; best = [x, y]; }
+    if (!best) return q._seat = null; const [x, y] = best, i = y * w + x; return q._seat = { type: 'seat', i, x, y, name: q.name, lvl: 1, cul: g.culture(i), seed: i, owner: q.id, pop: 0, bld: {} };
+  }
   /* Première image : routes, puis villes */
-  scenery(L, now) {
-    const G = this.gl, V = this.V, g = this.g, z = this.cam.z, vil = this.vil; G.bindFramebuffer(G.FRAMEBUFFER, this.fb.a.f); G.viewport(0, 0, V.w, V.h); G.clearColor(0, 0, 0, 0); G.clear(G.COLOR_BUFFER_BIT); G.enable(G.BLEND); G.blendFunc(G.ONE, G.ONE_MINUS_SRC_ALPHA);
-    if (z > 0.7) this.roads(L);
-    if (z > 1.05) { const u = this.uT; G.useProgram(u.P); G.bindVertexArray(this.vao); G.uniform2f(u.uRes, V.w, V.h); G.activeTexture(G.TEXTURE11); vil.budget = 1; const k = 1 / TX / V.px;
-      for (const [b] of L) { const e = vil.tile(g, b, now); if (!e) continue; if (!e.tex || e.tv !== e.ver || e.gen !== this.gen) { const P = e.P; if (!P) { e.key = ''; continue; } if (e.tex && e.gen === this.gen) G.bindTexture(G.TEXTURE_2D, e.tex); else { e.tex = G.createTexture(); G.bindTexture(G.TEXTURE_2D, e.tex); G.texParameteri(G.TEXTURE_2D, G.TEXTURE_WRAP_S, G.CLAMP_TO_EDGE); G.texParameteri(G.TEXTURE_2D, G.TEXTURE_WRAP_T, G.CLAMP_TO_EDGE); G.texParameteri(G.TEXTURE_2D, G.TEXTURE_MIN_FILTER, G.LINEAR_MIPMAP_LINEAR); G.texParameteri(G.TEXTURE_2D, G.TEXTURE_MAG_FILTER, G.NEAREST); }
-          const d = P.d; for (let i = 0; i < d.length; i += 4) { const a = d[i + 3]; if (a < 255) { d[i] = d[i] * a / 255; d[i + 1] = d[i + 1] * a / 255; d[i + 2] = d[i + 2] * a / 255; } } G.pixelStorei(G.UNPACK_ALIGNMENT, 1); G.texImage2D(G.TEXTURE_2D, 0, G.RGBA8, P.w, P.h, 0, G.RGBA, G.UNSIGNED_BYTE, new Uint8Array(d.buffer)); G.generateMipmap(G.TEXTURE_2D); e.w = P.w; e.h = P.h; e.ox = P.ox; e.oy = P.oy; e.P = null; e.tv = e.ver; e.gen = this.gen; this.tiles2.add(e); }
-        else G.bindTexture(G.TEXTURE_2D, e.tex); this.tiles2.add(e); const x = ((b.x + 0.5) - V.ox) / V.px - e.ox * k, y = ((b.y + 0.5) - V.oy) / V.px - e.oy * k; G.uniform4f(u.uBox, V.low ? Math.round(x) : x, V.low ? Math.round(y) : y, e.w * k, e.h * k); G.uniform1f(u.uA, b.type === 'fort' && !b.lvl ? 0.45 : 1); G.drawArrays(G.TRIANGLE_STRIP, 0, 4); } }
+  scenery(L, now, ui) {
+    const G = this.gl, V = this.V, z = this.cam.z; G.bindFramebuffer(G.FRAMEBUFFER, this.fb.a.f); G.viewport(0, 0, V.w, V.h); G.clearColor(0, 0, 0, 0); G.clear(G.COLOR_BUFFER_BIT); G.enable(G.BLEND); G.blendFunc(G.ONE, G.ONE_MINUS_SRC_ALPHA);
+    if (z > 0.7) this.roads();
+    if (z > 0.75) { const u = this.uT, k = 1 / TX / V.px, F = fondu(z, 0.75, 1.2); G.useProgram(u.P); G.bindVertexArray(this.vao); G.uniform2f(u.uRes, V.w, V.h); G.activeTexture(G.TEXTURE11);
+      for (const [b] of L) { const e = b._px, A = F * (b.type === 'fort' && !b.lvl ? 0.45 : b.type === 'seat' ? fondu(z, 1.6, 2.2) : 1); if (!A || !this.tient(e, b)) continue; const x = ((b.x + 0.5) - V.ox) / V.px - e.ox * k, y = ((b.y + 0.5) - V.oy) / V.px - e.oy * k;
+        G.bindTexture(G.TEXTURE_2D, e.tex); G.uniform4f(u.uBox, V.low ? Math.round(x) : x, V.low ? Math.round(y) : y, e.w * k, e.h * k); G.uniform1f(u.uA, ui.still ? A : A * Math.min(1, 0.15 + (now - e.ne) / 260)); G.drawArrays(G.TRIANGLE_STRIP, 0, 4); } }
   }
   /* Quatre âges d'une route : sentier, chemin de terre, grande route, voie pavée. Les plus humbles d'abord. */
   roads() {
-    const G = this.gl, g = this.g, c = this.cam, V = this.V, u = this.uR, vil = this.vil, hx = this.W / 2 / c.z + 4, hy = this.H / 2 / c.z + 4, L = [], css = this.dpr * this.scale;
-    for (const r of g.roads) { if (!r._bx) { let a = 1e9, b = 1e9, e = -1, f = -1; for (const i of r.path) { const x = i % g.w, y = (i / g.w) | 0; if (x < a) a = x; if (x > e) e = x; if (y < b) b = y; if (y > f) f = y; } r._bx = [a, b, e, f]; } const b = r._bx; if (b[2] < c.x - hx || b[0] > c.x + hx || b[3] < c.y - hy || b[1] > c.y + hy || !r.lv && !(r.p >= 1)) continue;
-      if (!r._gl || r._gl.gen !== this.gen || r._gl.d !== r.path[0]) { const s = vil.smooth(g, r), A = new Float32Array(s.length * 3); let l = 0; s.forEach((q, i) => { if (i) l += Math.hypot(q[0] - s[i - 1][0], q[1] - s[i - 1][1]); A[i * 3] = q[0]; A[i * 3 + 1] = q[1]; A[i * 3 + 2] = l; }); const S = vil.spans(g, r), B = new Float32Array(S.length * 6); S.forEach((q, i) => { const h = q.l / 2, x = Math.cos(q.a) * h, y = Math.sin(q.a) * h; B.set([q.x - x, q.y - y, 0, q.x + x, q.y + y, q.l], i * 6); }); const mk = d => { const b = G.createBuffer(); G.bindBuffer(G.ARRAY_BUFFER, b); G.bufferData(G.ARRAY_BUFFER, d, G.STATIC_DRAW); return b; }; r._gl = { gen: this.gen, d: r.path[0], n: s.length, a: mk(A), b: S.length ? mk(B) : null, m: S.length, k: S.map(q => q.k) }; } L.push(r); }
-    G.useProgram(u.P); G.bindVertexArray(this.vaoR); G.uniform2f(u.uOrg, V.ox, V.oy); G.uniform2f(u.uRes, V.w, V.h); G.uniform1f(u.uPx, V.px); G.uniform1f(u.uTX, TX); G.uniform1f(u.uLow, V.low ? 1 : 0); G.uniform1f(u.uSn, this.season[3]);
+    const G = this.gl, g = this.g, c = this.cam, V = this.V, u = this.uR, vil = this.vil, hx = this.W / 2 / c.z + 4, hy = this.H / 2 / c.z + 4, L = [], css = this.dpr * this.scale, F = fondu(c.z, 0.7, 1.05); vil.ways = 1; // un tracé fin par image
+    for (const r of g.roads) { if (!r._bx) { let a = 1e9, b = 1e9, e = -1, f = -1; for (const i of r.path) { const x = i % g.w, y = (i / g.w) | 0; if (x < a) a = x; if (x > e) e = x; if (y < b) b = y; if (y > f) f = y; } r._bx = [a - 6, b - 6, e + 6, f + 6]; /* l'entrée en ville s'écarte un peu du chemin */ } const b = r._bx; if (b[2] < c.x - hx || b[0] > c.x + hx || b[3] < c.y - hy || b[1] > c.y + hy || !r.lv && !(r.p >= 1)) continue;
+      const s = vil.way(g, r), dk = vil.decks(g, r); if (!r._gl || r._gl.gen !== this.gen || r._gl.s !== s || r._gl.dk !== dk || !r._gl.a) { if (r._gl) this.rompt(r._gl); const A = new Float32Array(s.length * 3); let l = 0; s.forEach((q, i) => { if (i) l += Math.hypot(q[0] - s[i - 1][0], q[1] - s[i - 1][1]); A[i * 3] = q[0]; A[i * 3 + 1] = q[1]; A[i * 3 + 2] = l; }); const S = vil.spans(g, r), B = new Float32Array(S.length * 6); S.forEach((q, i) => { const h = q.l / 2, x = Math.cos(q.a) * h, y = Math.sin(q.a) * h; B.set([q.x - x, q.y - y, 0, q.x + x, q.y + y, q.l], i * 6); }); const mk = d => { const b = G.createBuffer(); G.bindBuffer(G.ARRAY_BUFFER, b); G.bufferData(G.ARRAY_BUFFER, d, G.STATIC_DRAW); return b; }; this.voies.add(r._gl = { gen: this.gen, s, dk, n: s.length, a: mk(A), b: S.length ? mk(B) : null, m: S.length, k: S.map(q => q.k) }); } L.push(r); }
+    G.useProgram(u.P); G.bindVertexArray(this.vaoR); G.uniform2f(u.uOrg, V.ox, V.oy); G.uniform2f(u.uRes, V.w, V.h); G.uniform1f(u.uPx, V.px); G.uniform1f(u.uTX, TX); G.uniform1f(u.uLow, V.grain); G.uniform1f(u.uSn, this.season[3]);
     const lay = (r, n) => { G.bindBuffer(G.ARRAY_BUFFER, r._gl.a); G.vertexAttribPointer(0, 3, G.FLOAT, false, 12, 0); G.vertexAttribPointer(1, 3, G.FLOAT, false, 12, 12); G.drawArraysInstanced(G.TRIANGLE_STRIP, 0, 4, Math.min(n, r._gl.n - 1)); };
-    for (let lv = 1; lv <= 4; lv++) { G.uniform1i(u.uKind, lv); G.uniform1f(u.uW, Math.max([0, 2, 3, 4.2, 5.4][lv] / TX, [0, 1, 1.3, 1.7, 2][lv] * css / V.zd)); G.uniform1f(u.uA, V.low ? 1 : [0, 0.7, 0.85, 0.95, 1][lv]); for (const ps of V.low ? [0, 1] : [1]) { if (lv === 1 && !ps) continue; G.uniform1i(u.uPass, ps); for (const r of L) { if (r.lv === lv) lay(r, 1e9); if (r.p >= 1 && r.lv + 1 === lv) lay(r, r.p | 0); } } }
-    if (c.z > 2.4) { G.uniform1f(u.uA, 1); for (const ps of [0, 1]) for (const r of L) { const e = r._gl; if (!e.m) continue; let n = e.m; if (!r.lv) { n = 0; while (n < e.m && e.k[n] <= r.p) n++; } if (!n) continue; const st = r.lv >= 3; G.uniform1i(u.uKind, st ? 6 : 5); G.uniform1f(u.uW, (st ? 9 : 7) / TX); G.uniform1i(u.uPass, ps); G.bindBuffer(G.ARRAY_BUFFER, e.b); G.vertexAttribPointer(0, 3, G.FLOAT, false, 24, 0); G.vertexAttribPointer(1, 3, G.FLOAT, false, 24, 12); G.drawArraysInstanced(G.TRIANGLE_STRIP, 0, 4, n); } }
+    G.blendEquation(G.MAX); // deux tronçons qui se recouvrent ne foncent pas : pas de perles le long d'un chemin
+    for (let lv = 1; lv <= 4; lv++) { G.uniform1i(u.uKind, lv); G.uniform1f(u.uW, Math.max([0, 2, 3, 4.2, 5.4][lv] / TX, [0, 1, 1.3, 1.7, 2][lv] * css / V.zd)); G.uniform1f(u.uA, F * (1 - (1 - V.grain) * [0, 0.3, 0.15, 0.05, 0][lv])); for (const ps of V.grain ? [0, 1] : [1]) { if (lv === 1 && !ps) continue; G.uniform1i(u.uPass, ps); for (const r of L) { if (r.lv === lv) lay(r, 1e9); if (r.p >= 1 && r.lv + 1 === lv) lay(r, r.p | 0); } } }
+    G.blendEquation(G.FUNC_ADD); if (c.z > 2.4) { G.uniform1f(u.uA, fondu(c.z, 2.4, 3.4)); for (const ps of [0, 1]) for (const r of L) { const e = r._gl; if (!e.m) continue; let n = e.m; if (!r.lv) { n = 0; while (n < e.m && e.k[n] <= r.p) n++; } if (!n) continue; const st = r.lv >= 3; G.uniform1i(u.uKind, st ? 6 : 5); G.uniform1f(u.uW, (st ? 9 : 7) / TX); G.uniform1i(u.uPass, ps); G.bindBuffer(G.ARRAY_BUFFER, e.b); G.vertexAttribPointer(0, 3, G.FLOAT, false, 24, 0); G.vertexAttribPointer(1, 3, G.FLOAT, false, 24, 12); G.drawArraysInstanced(G.TRIANGLE_STRIP, 0, 4, n); } }
   }
   /* Deuxième image : la carte elle-même */
   ground(now, ui, tgt) {
     const G = this.gl, V = this.V, u = this.u, g = this.g, c = this.cam; G.disable(G.BLEND); G.bindFramebuffer(G.FRAMEBUFFER, this.fb.b.f); G.viewport(0, 0, V.w, V.h); G.useProgram(u.P); G.bindVertexArray(this.vao);
     for (let i = 0; i < 9; i++) { G.activeTexture(G.TEXTURE0 + i); G.bindTexture(G.TEXTURE_2D, this.tx[i]); }
-    G.uniform2f(u.uOrg, V.ox, V.oy); G.uniform1f(u.uPx, V.px); G.uniform1f(u.uTX, TX); G.uniform1f(u.uLow, V.low ? 1 : 0); G.uniform2f(u.uMap, g.w, g.h); G.uniform1f(u.uZ, V.zd); G.uniform1f(u.uC, c.z); G.uniform1f(u.uT, ui.still ? 0 : (now / 1000) % 1000); G.uniform4f(u.uSea, ...tgt); G.uniform1i(u.uHov, this.hover); G.uniform1i(u.uSel, this.sel); G.drawArrays(G.TRIANGLES, 0, 3);
+    G.uniform2f(u.uOrg, V.ox, V.oy); G.uniform1f(u.uPx, V.px); G.uniform1f(u.uTX, TX); G.uniform1f(u.uLow, V.grain); G.uniform2f(u.uMap, g.w, g.h); G.uniform1f(u.uZ, V.zd); G.uniform1f(u.uC, c.z); G.uniform1f(u.uT, ui.still ? 0 : (now / 1000) % 1000); G.uniform4f(u.uSea, ...tgt); G.uniform1i(u.uHov, this.hover); G.uniform1i(u.uSel, this.sel); G.drawArrays(G.TRIANGLES, 0, 3);
   }
   /* Poser une figurine. x, y : cases ; o.flip, o.col (drap), o.a (opacité), o.big (reste lisible de loin) */
-  put(n, x, y, o) { this.sp.push([n, x, y, o || 0]); }
+  put(n, x, y, o) { const k = this.fine < 1 && PETITS.test(n) ? this.voile * this.fine : this.voile; if (k > 0.01) this.sp.push([n, x, y, o || 0, k]); }
   /* Troisième couche : les figurines, triées du fond vers l'avant */
   figures() {
     const G = this.gl, V = this.V, S = this.sp, A = PX.atlas.at, W = V.w, H = V.h; if (!S.length) return; S.sort((a, b) => a[2] - b[2]); const k = 1 / TX / V.px, far = V.low ? 1 : Math.pow(1 / (V.zd / TX), 0.62); if (this.inst.length < S.length * 12) this.inst = new Float32Array(S.length * 18); const I = this.inst; let n = 0;
-    for (const [name, x, y, o] of S) { const r = A[name]; if (!r) continue; const q = k * (o.big ? far : 1), w = r[2] * q, h = r[3] * q; let u = (x - V.ox) / V.px, v = (y - V.oy) / V.px; if (V.low) { u = Math.floor(u); v = Math.floor(v); } u -= (o.flip ? r[2] - r[4] - 1 : r[4]) * q; v -= r[5] * q; if (u > W || v > H || u + w < 0 || v + h < 0) continue; const c = o.col, i = n++ * 12; I[i] = u; I[i + 1] = v; I[i + 2] = w; I[i + 3] = h; I[i + 4] = o.flip ? r[0] + r[2] : r[0]; I[i + 5] = r[1]; I[i + 6] = o.flip ? -r[2] : r[2]; I[i + 7] = r[3]; I[i + 8] = c ? c[0] / 255 : 0.6; I[i + 9] = c ? c[1] / 255 : 0.55; I[i + 10] = c ? c[2] / 255 : 0.5; I[i + 11] = o.a ?? 1; }
+    for (const [name, x, y, o, a] of S) { const r = A[name]; if (!r) continue; const q = k * (o.big ? far : 1), w = r[2] * q, h = r[3] * q; let u = (Math.round(x * TX) / TX - V.ox) / V.px, v = (Math.round(y * TX) / TX - V.oy) / V.px; if (V.low) { u = Math.round(u); v = Math.round(v); } u -= (o.flip ? r[2] - r[4] - 1 : r[4]) * q; v -= r[5] * q; if (u > W || v > H || u + w < 0 || v + h < 0) continue; const c = o.col, i = n++ * 12; I[i] = u; I[i + 1] = v; I[i + 2] = w; I[i + 3] = h; I[i + 4] = o.flip ? r[0] + r[2] : r[0]; I[i + 5] = r[1]; I[i + 6] = o.flip ? -r[2] : r[2]; I[i + 7] = r[3]; I[i + 8] = c ? c[0] / 255 : 0.6; I[i + 9] = c ? c[1] / 255 : 0.55; I[i + 10] = c ? c[2] / 255 : 0.5; I[i + 11] = (o.a ?? 1) * a; }
     if (!n) return; const u = this.uP; G.enable(G.BLEND); G.blendFunc(G.ONE, G.ONE_MINUS_SRC_ALPHA); G.useProgram(u.P); G.bindVertexArray(this.vaoP); G.bindBuffer(G.ARRAY_BUFFER, this.vbo); G.bufferData(G.ARRAY_BUFFER, I.subarray(0, n * 12), G.STREAM_DRAW); G.uniform2f(u.uRes, V.w, V.h); G.uniform2f(u.uAt, PX.atlas.w, PX.atlas.h); G.activeTexture(G.TEXTURE9); G.bindTexture(G.TEXTURE_2D, this.tx[9]); G.activeTexture(G.TEXTURE10); G.bindTexture(G.TEXTURE_2D, this.tx[10]); G.drawArraysInstanced(G.TRIANGLE_STRIP, 0, 4, n); G.disable(G.BLEND);
   }
   toScreen(now, ui) {
@@ -256,15 +296,23 @@ class Renderer {
   }
   /* Ce qui vit sur la carte : gens, caravanes, terrassiers, armées, navires */
   stage(L, now, dt, ui) {
-    const g = this.g, z = this.cam.z, vil = this.vil, still = ui.still, T = now / 1000, vis = (x, y, m = 40) => { const [u, v] = this.toScr(x, y); return u > -m && v > -m && u < this.W + m && v < this.H + m; };
-    if (z > 3.4) for (const [b] of L) vil.life(g, this, b, now, ui);
-    if (z > 2) for (const q of g.caras) { const r = g.roads[q.r], s = vil.smooth(g, r), t = Math.min(s.length - 1.001, q.p), u = q.back ? s.length - 1 - t : t, i = u | 0, f = u - i, a = s[i], b = s[Math.min(s.length - 1, i + 1)], x = a[0] + (b[0] - a[0]) * f, y = a[1] + (b[1] - a[1]) * f; if (vis(x, y)) this.put('cart' + (still || !ui.speed ? 1 : (T * 7 + q.r) % 3 | 0), x, y + 0.15, { flip: (b[0] - a[0]) * (q.back ? -1 : 1) < 0, col: this.colors[g.blds[q.a] ? g.blds[q.a].owner : 0] || [150, 140, 120], big: 1 }); }
-    if (z > 3) for (const r of g.roads) if (r.p >= 1 && r.ok) { const s = vil.smooth(g, r), k = Math.min(s.length - 2, r.p | 0), f = Math.min(1, r.p - k), x = s[k][0] + (s[k + 1][0] - s[k][0]) * f, y = s[k][1] + (s[k + 1][1] - s[k][1]) * f, dir = Math.sign(s[k + 1][0] - s[k][0]) || 1; if (!vis(x, y)) continue; for (let i = 0; i < 3 + (r.lv > 1 ? 1 : 0); i++) this.put('pioche' + (still ? 1 : [0, 1, 2, 2][(T * 3.4 + i * 1.7) % 4 | 0]), x + dir * (0.5 - i * 0.75), y + (i % 2 ? 0.45 : -0.25), { flip: dir < 0, big: 1 }); }
-    this.army.stage(g, this, ui, now, dt, ui.speed || 0);
-    if (z > 0.8) for (const s of g.traders) { const [x, y, a] = this.sail(s); if (vis(x, y)) this.put('cogue' + (still ? 0 : (T * 1.6 + s.a) % 2 | 0), x, y, { flip: Math.cos(a) < 0, col: this.colors[s.a], big: 1 }); }
-    for (const s of g.ships) { const [x, y, a] = this.sail(s); if (vis(x, y)) this.put('nef' + (still ? 0 : (T * 1.8) % 2 | 0), x, y, { flip: Math.cos(a) < 0, col: this.colors[s.from], big: 1 }); }
+    const g = this.g, z = this.cam.z, vil = this.vil, still = ui.still, T = now / 1000,
+      // en ville, chariots et terrassiers disparaissent entre les maisons
+      town = (k, x, y) => { const b = g.blds[k]; if (!b) return 1; const d = Math.hypot(x - b.x - 0.5, y - b.y - 0.5); return d > 11 ? 1 : Math.max(0, Math.min(1, (d / (vil.radius(g, b) * K) - 0.72) * 4)); }, vis = (x, y, m = 40) => { const [u, v] = this.toScr(x, y); return u > -m && v > -m && u < this.W + m && v < this.H + m; };
+    this.voile = this.fine = 1; if (z > 3.4) { this.voile = fondu(z, 3.4, 4.4); this.fine = fondu(z, 7, 8.6); for (const [b] of L) vil.life(g, this, b, now, ui); this.fine = 1; }
+    this.voile = fondu(z, 2, 2.7); if (z > 2) for (const q of g.caras) { const r = g.roads[q.r], s = vil.way(g, r), t = Math.min(s.length - 1.001, q.p), u = q.back ? s.length - 1 - t : t, i = u | 0, f = u - i, a = s[i], b = s[Math.min(s.length - 1, i + 1)], x = a[0] + (b[0] - a[0]) * f, y = a[1] + (b[1] - a[1]) * f; if (!vis(x, y)) continue; const o = Math.min(town(r.a, x, y), town(r.b, x, y)); if (o) this.put('cart' + (still || !ui.speed ? 1 : (T * 7 + q.r) % 3 | 0), x, y + 0.15, { a: o, flip: (b[0] - a[0]) * (q.back ? -1 : 1) < 0, col: this.colors[g.blds[q.a] ? g.blds[q.a].owner : 0] || [150, 140, 120], big: 1 }); }
+    this.voile = fondu(z, 3, 3.8); if (z > 3) for (const r of g.roads) if (r.p >= 1 && r.ok) { const s = vil.way(g, r), k = Math.min(s.length - 2, r.p | 0), f = Math.min(1, r.p - k), x = s[k][0] + (s[k + 1][0] - s[k][0]) * f, y = s[k][1] + (s[k + 1][1] - s[k][1]) * f, dir = Math.sign(s[k + 1][0] - s[k][0]) || 1; if (!vis(x, y) || Math.min(town(r.a, x, y), town(r.b, x, y)) < 0.5) continue; for (let i = 0; i < 3 + (r.lv > 1 ? 1 : 0); i++) this.put('pioche' + (still ? 1 : [0, 1, 2, 2][(T * 3.4 + i * 1.7) % 4 | 0]), x + dir * (0.5 - i * 0.75), y + (i % 2 ? 0.45 : -0.25), { flip: dir < 0, big: 1 }); }
+    this.voile = fondu(z, 1.1, 1.5); this.army.stage(g, this, ui, now, dt, ui.speed || 0);
+    this.voile = fondu(z, 0.8, 1.2); if (z > 0.8) for (const s of g.traders) { const [x, y, a] = this.sail(s); if (vis(x, y)) this.put('cogue' + (still ? 0 : (T * 1.6 + s.a) % 2 | 0), x, y, { flip: Math.cos(a) < 0, col: this.colors[s.a], big: 1 }); }
+    this.voile = 1; for (const s of g.ships) { const [x, y, a] = this.sail(s); if (vis(x, y)) this.put('nef' + (still ? 0 : (T * 1.8) % 2 | 0), x, y, { flip: Math.cos(a) < 0, col: this.colors[s.from], big: 1 }); }
   }
-  sail(s) { const q = Math.min(s.path.length - 1, s.p), i = q | 0, j = Math.min(s.path.length - 1, i + 1), f = q - i, w = this.g.w, a = s.path[i], b = s.path[j], x0 = a % w, y0 = (a / w) | 0, x1 = b % w, y1 = (b / w) | 0, k = s.path[Math.min(s.path.length - 1, i + 6)]; return [x0 + (x1 - x0) * f + 0.5, y0 + (y1 - y0) * f + 0.5, Math.atan2(((k / w) | 0) - y0, k % w - x0)]; }
+  /* La route d'un navire, arrondie et tenue au large : la coque ne racle ni caps ni plages. Les deux bouts, au port ou à la grève, restent en place. */
+  lane(P) {
+    if (P._s && P._s.d === this.deep) return P._s; const { w, h } = this.g, D = this.deep, n = P.length, L = new Float32Array(n * 2), F = 34, at = (x, y) => D[Math.max(0, Math.min(h - 1, y | 0)) * w + Math.max(0, Math.min(w - 1, x | 0))]; P.forEach((i, k) => { L[k * 2] = i % w + 0.5; L[k * 2 + 1] = ((i / w) | 0) + 0.5; });
+    for (let t = 0; t < 14; t++) for (let k = 1; k < n - 1; k++) { let x = (L[k * 2 - 2] + L[k * 2] * 2 + L[k * 2 + 2]) / 4, y = (L[k * 2 - 1] + L[k * 2 + 1] * 2 + L[k * 2 + 3]) / 4; const e = Math.min(1, Math.min(k, n - 1 - k) / 5), d = at(x, y); if (d < F) { let u = 0, v = 0; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const q = Math.min(F * 2, at(x + i, y + j)); u += i * q; v += j * q; } const l = Math.hypot(u, v); if (l) { x += u / l * 0.3 * e; y += v / l * 0.3 * e; } } if (d || at(L[k * 2], L[k * 2 + 1]) === 0) { L[k * 2] = x; L[k * 2 + 1] = y; } }
+    L.d = D; return P._s = L;
+  }
+  sail(s) { const n = s.path.length, q = Math.min(n - 1, s.p), i = q | 0, j = Math.min(n - 1, i + 1), f = q - i, L = this.lane(s.path), x = L[i * 2] + (L[j * 2] - L[i * 2]) * f, y = L[i * 2 + 1] + (L[j * 2 + 1] - L[i * 2 + 1]) * f, k = Math.min(n - 1, i + 6), o = k === i ? Math.max(0, i - 6) : i; return [x, y, Math.atan2(L[k * 2 + 1] - L[o * 2 + 1], L[k * 2] - L[o * 2])]; }
   text(t, x, y, size, fill, halo, weight = 600, sp = 0) { const c = this.ctx; c.font = `${weight} ${size}px Caudex, Almendra, Georgia, serif`; if ('letterSpacing' in c) c.letterSpacing = sp + 'px'; if (halo) { c.strokeStyle = halo; c.lineWidth = Math.max(2, size * 0.16); c.lineJoin = 'round'; c.strokeText(t, x, y); } c.fillStyle = fill; c.fillText(t, x, y); if ('letterSpacing' in c) c.letterSpacing = '0px'; }
   overlay(now, dt, ui, T) {
     const g = this.g, c = this.ctx, d = this.dpr, z = this.cam.z, W = this.W, H = this.H; c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, W, H); c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -279,7 +327,7 @@ class Renderer {
     // les armées : flèches en cours, puis les hommes
     for (const a of g.attacks) if (a.path && !a.end && (a.from === ui.me || a.to === ui.me)) { const P = this.rest(a); if (P.length > 1) this.arrow(P, this.colors[a.from], { march: 1 }); }
     // cap des flottes et effectifs
-    for (const s of g.ships) { const [mx, my] = this.sail(s), [x, y] = this.toScr(mx, my); if (s.from === ui.me) { c.beginPath(); for (let k = s.p | 0; k < s.path.length; k += 2) { const [u, v] = this.toScr(s.path[k] % g.w + 0.5, ((s.path[k] / g.w) | 0) + 0.5); k === (s.p | 0) ? c.moveTo(u, v) : c.lineTo(u, v); } c.strokeStyle = 'rgba(243,234,212,.8)'; c.lineWidth = 2; c.setLineDash([3, 6]); c.stroke(); c.setLineDash([]); } if (vis(x, y, 30) && (s.from === ui.me || g.owner[s.land] === ui.me)) this.text(fmt(s.troops), x, y - 14 - Math.max(12, z * 2.4), 14, '#f7e6bd', '#22130a', 700); }
+    for (const s of g.ships) { const [mx, my] = this.sail(s), [x, y] = this.toScr(mx, my); if (s.from === ui.me) { c.beginPath(); const Q = this.lane(s.path); for (let k = s.p | 0; k < s.path.length; k += 2) { const [u, v] = this.toScr(Q[k * 2], Q[k * 2 + 1]); k === (s.p | 0) ? c.moveTo(u, v) : c.lineTo(u, v); } c.strokeStyle = 'rgba(243,234,212,.8)'; c.lineWidth = 2; c.setLineDash([3, 6]); c.stroke(); c.setLineDash([]); } if (vis(x, y, 30) && (s.from === ui.me || g.owner[s.land] === ui.me)) this.text(fmt(s.troops), x, y - 14 - Math.max(12, z * 2.4), 14, '#f7e6bd', '#22130a', 700); }
     // écusson de bataille au-dessus des fronts qui concernent le joueur ; ailleurs, deux épées suffisent
     for (const a of g.attacks) { const mine = a.from === ui.me, me = a.to === ui.me, [x, y0] = this.toScr(a.cx, a.cy); if (!vis(x, y0, 60)) continue; if (!mine && !me) { if (a.to && a.troops > 60) { c.globalAlpha = 0.85; c.beginPath(); c.arc(x, y0 - 16, 9, 0, 7); c.fillStyle = 'rgba(40,24,14,.82)'; c.fill(); this.swords(x, y0 - 16, 4.4); c.globalAlpha = 1; } continue; } const y = y0 - (z > 1.1 ? 34 : 0), t = fmt(a.troops); c.font = '700 16px Caudex, Almendra, Georgia, serif'; const w = 40 + c.measureText(t).width; this.plate(x - w / 2, y - 14, w, 28, me ? ['#8f251d', '#5c1210'] : ['#3b2a1c', '#22150c']); this.swords(x - w / 2 + 17, y, 6.5); this.text(t, x + 11, y + 1, 16, '#f7e6bd', null, 700); }
     // offensive en préparation
@@ -287,8 +335,8 @@ class Renderer {
     if (ui.ghost) { const [x, y] = this.toScr(ui.ghost.x + 0.5, ui.ghost.y + 0.5), F = ui.ghost.type === 'fort'; if (!ui.ghost.cv) ui.ghost.cv = this.vil.ghost(ui.ghost.type, g.culture(ui.ghost.y * g.w + ui.ghost.x)); c.beginPath(); c.ellipse(x, y, (F ? 26 : 5) * (F ? z : S), (F ? 26 : 4.8) * (F ? z : S), 0, 0, 7); c.fillStyle = 'rgba(247,230,189,.2)'; c.fill(); c.strokeStyle = '#f0d596'; c.setLineDash([7, 6]); c.lineWidth = 2; c.stroke(); c.setLineDash([]); const k = Math.max(1.4, z / TX), G = ui.ghost.cv; c.imageSmoothingEnabled = k < 1; c.globalAlpha = 0.9; c.drawImage(G.cv, x - G.ox * k, y - G.oy * k, G.cv.width * k, G.cv.height * k); c.globalAlpha = 1; c.imageSmoothingEnabled = true; }
     this.fx = this.fx.filter(f => { const t = (now - f.t) / 1500; if (t > 1) return false; const [x, y] = this.toScr(f.x, f.y); c.globalAlpha = 1 - t * t; this.text(f.txt, x, y - 14 - t * 30, 17, f.col || '#f7e6bd', '#22130a', 700); c.globalAlpha = 1; return true; });
   }
-  /* Avancement d'un chantier */
-  bar(x, y, b, S) { const g = this.g, p = Math.min(1, (g.tick - b.work.t0) / (b.work.t1 - b.work.t0)), c = this.ctx, w = 34, X = Math.round(x - w / 2), Y = Math.round(y + Math.min(26, S * 1.1)); c.fillStyle = '#1a0f0a'; c.fillRect(X - 2, Y - 2, w + 4, 8); c.fillStyle = '#8a6a3c'; c.fillRect(X - 1, Y - 1, w + 2, 6); c.fillStyle = '#2a1a12'; c.fillRect(X, Y, w, 4); c.fillStyle = '#e2b24a'; c.fillRect(X, Y, Math.round(w * p), 4); c.fillStyle = '#f7dc92'; c.fillRect(X, Y, Math.round(w * p), 1); }
+  /* Avancement d'un chantier, au pied de l'ouvrage */
+  bar(x, y, b, S) { const g = this.g, at = this.vil.yard(g, b), p = Math.min(1, (g.tick - b.work.t0) / (b.work.t1 - b.work.t0)), c = this.ctx, w = 34, X = Math.round(x + at[0] * S - w / 2), Y = Math.round(y + at[1] * S + 5); c.fillStyle = '#1a0f0a'; c.fillRect(X - 2, Y - 2, w + 4, 8); c.fillStyle = '#8a6a3c'; c.fillRect(X - 1, Y - 1, w + 2, 6); c.fillStyle = '#2a1a12'; c.fillRect(X, Y, w, 4); c.fillStyle = '#e2b24a'; c.fillRect(X, Y, Math.round(w * p), 4); c.fillStyle = '#f7dc92'; c.fillRect(X, Y, Math.round(w * p), 1); }
   /* Ce qu'il reste à parcourir d'une flèche, à l'écran */
   rest(a) { const P = a.path, L = []; for (let k = 0; k < P.length; k++) { if (P[k][2] < a.u) continue; if (!L.length && k) { const p = P[k - 1], q = P[k], t = (a.u - p[2]) / Math.max(1e-6, q[2] - p[2]); L.push(this.toScr(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t)); } L.push(this.toScr(P[k][0], P[k][1])); } return L; }
   /* Flèche de campagne : un pennon de drap aux couleurs du royaume, cerné d'encre et de fil d'or, comme cousu sur la carte.
@@ -318,8 +366,8 @@ class Renderer {
   /* Cartouche aux angles rentrants */
   plate(x, y, w, h, f, r = 5) { const c = this.ctx; c.beginPath(); c.moveTo(x + r, y); c.lineTo(x + w - r, y); c.arc(x + w, y, r, Math.PI, Math.PI / 2, true); c.lineTo(x + w, y + h - r); c.arc(x + w, y + h, r, -Math.PI / 2, Math.PI, true); c.lineTo(x + r, y + h); c.arc(x, y + h, r, 0, -Math.PI / 2, true); c.lineTo(x, y + r); c.arc(x, y, r, Math.PI / 2, 0, true); c.closePath(); const G = c.createLinearGradient(0, y, 0, y + h); G.addColorStop(0, f[0]); G.addColorStop(1, f[1]); c.fillStyle = G; c.fill(); c.lineWidth = 2.6; c.strokeStyle = '#1a0f08'; c.stroke(); c.lineWidth = 1.2; c.strokeStyle = '#cfa153'; c.stroke(); }
   plates(T, S, z, ui) {
-    const c = this.ctx, g = this.g, B = root.FeodalisBlason, box = []; if (z < 0.8) return; const L = T.filter(([b]) => b.type === 'seat' ? z > 5 : b.type === 'ville' && (z > 4.5 || b === ui.sel || (z > 1.8 ? b.old || b.owner === ui.me || b.pop > 1500 : b.old > 1 || b.owner === ui.me && b.pop > 900))).sort((a, b) => (b[0] === ui.sel) - (a[0] === ui.sel) || (b[0].owner === ui.me) - (a[0].owner === ui.me) || b[0].pop - a[0].pop);
-    for (const [b, x, y] of L) { const f = b.type === 'seat' ? 14 : z > 6 ? 16 : z > 3 ? 14 : 12.5; c.font = `700 ${f}px "Almendra SC", Almendra, Georgia, serif`; const nw = c.measureText(b.name).width, sub = z > 3.2 && b.pop ? ui.fmt(b.pop) : '', sh = b.owner ? f * 1.25 : 0, w = Math.max(nw, sub ? (sub.length + 5) * f * 0.42 : 0) + sh + 20, h = sub ? f * 2.15 : f * 1.45, X = x - w / 2, Y = y + this.vil.radius(g, b) * S * 0.95 + 5; if (X > this.W || X + w < 0 || Y > this.H || Y + h < 0 || box.some(q => X < q[0] + q[2] && X + w > q[0] && Y < q[1] + q[3] && Y + h > q[1])) continue; box.push([X, Y, w, h]); c.globalAlpha = 0.94; this.plate(X, Y, w, h, b.owner === ui.me ? ['#5a3a22', '#2c1a0f'] : ['#3a281b', '#1f130b'], 4); c.globalAlpha = 1; if (b.owner && B) { const A = this.arms[b.owner]; if (A) { const s = B.sprite(A, 34); c.drawImage(s, X + 5, Y + h / 2 - sh * 0.62, sh * 1.06, sh * 1.25); } } const tx = X + sh + (w - sh) / 2 + 1; c.textBaseline = 'middle'; c.fillStyle = b.siege > 1 ? '#ff9d86' : '#f4deac'; c.fillText(b.name, tx, Y + f * 0.78); if (sub) { c.font = `700 ${f * 0.8}px Caudex, Almendra, Georgia, serif`; c.fillStyle = '#c9ae7e'; c.fillText(sub + ' hab.', tx, Y + f * 1.6); } }
+    const c = this.ctx, g = this.g, B = root.FeodalisBlason, box = [], tags = this.tags = new Map(); if (z < 0.8) return; const L = T.filter(([b]) => b.type === 'seat' ? z > 5 : b.type === 'ville' && (z > 4.5 || b === ui.sel || (z > 1.8 ? b.old || b.owner === ui.me || b.pop > 1500 : b.old > 1 || b.owner === ui.me && b.pop > 900))).sort((a, b) => (b[0] === ui.sel) - (a[0] === ui.sel) || (b[0].owner === ui.me) - (a[0].owner === ui.me) || b[0].pop - a[0].pop);
+    for (const [b, x, y] of L) { const f = b.type === 'seat' ? 14 : z > 6 ? 16 : z > 3 ? 14 : 12.5; c.font = `700 ${f}px "Almendra SC", Almendra, Georgia, serif`; const nw = c.measureText(b.name).width, sub = z > 3.2 && b.pop ? ui.fmt(b.pop) : '', sh = b.owner ? f * 1.25 : 0, w = Math.max(nw, sub ? (sub.length + 5) * f * 0.42 : 0) + sh + 20, h = sub ? f * 2.15 : f * 1.45, X = x - w / 2, r = this.vil.radius(g, b) * S * 0.95 + 5, over = Y => box.some(q => X < q[0] + q[2] && X + w > q[0] && Y < q[1] + q[3] && Y + h > q[1]) || T.some(([o, u, v]) => { const k = o === b ? 0 : this.vil.radius(g, o) * S * 0.8; if (k && u + k > X && u - k < X + w && v + k > Y && v - k < Y + h) return true; const q = z > 6 && this.vil.camp(g, o); return q && Math.abs(u + q[0] * S - x) < w / 2 + S * 1.2 && v + q[1] * S + S * 0.4 > Y && v + q[1] * S - S < Y + h; }); let Y = y + r; if (z > 4 && over(Y) && !over(y - r - h - (b.type === 'ville' ? 0 : S))) Y = y - r - h - (b.type === 'ville' ? 0 : S); if (X > this.W || X + w < 0 || Y > this.H || Y + h < 0 || box.some(q => X < q[0] + q[2] && X + w > q[0] && Y < q[1] + q[3] && Y + h > q[1])) continue; box.push([X, Y, w, h]); tags.set(b, [X, Y, w, h]); c.globalAlpha = 0.94; this.plate(X, Y, w, h, b.owner === ui.me ? ['#5a3a22', '#2c1a0f'] : ['#3a281b', '#1f130b'], 4); c.globalAlpha = 1; if (b.owner && B) { const A = this.arms[b.owner]; if (A) { const s = B.sprite(A, 34); c.drawImage(s, X + 5, Y + h / 2 - sh * 0.62, sh * 1.06, sh * 1.25); } } const tx = X + sh + (w - sh) / 2 + 1; c.textBaseline = 'middle'; c.fillStyle = b.siege > 1 ? '#ff9d86' : '#f4deac'; c.fillText(b.name, tx, Y + f * 0.78); if (sub) { c.font = `700 ${f * 0.8}px Caudex, Almendra, Georgia, serif`; c.fillStyle = '#c9ae7e'; c.fillText(sub + ' hab.', tx, Y + f * 1.6); } }
   }
   swords(x, y, r) { const c = this.ctx; c.strokeStyle = '#f0d596'; c.lineWidth = 2; c.lineCap = 'round'; c.beginPath(); c.moveTo(x - r, y - r); c.lineTo(x + r, y + r); c.moveTo(x + r, y - r); c.lineTo(x - r, y + r); c.moveTo(x - r, y + r * 0.2); c.lineTo(x - r * 0.2, y + r); c.moveTo(x + r, y + r * 0.2); c.lineTo(x + r * 0.2, y + r); c.stroke(); }
 }
