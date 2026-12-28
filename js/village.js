@@ -113,7 +113,8 @@ class Villages {
     const key = T ? `${b.lvl}|${se === 3}|${wk ? 1 : 0}` : `${n}|${Object.values(b.bld).join('')}|${se}|${cap}|${g.tier(b)}|${p.links}|${wk ? wk.k + (pr * 5 | 0) : ''}|${p.rise.map(q => q.i).join()}`; let e = b._px;
     if (e && (e.key === key || this.budget <= 0)) { e.t = now; return e; } if (!e && this.budget <= -6) return null; this.budget -= n > 40 ? 2 : 1;
     let P; if (T) { const lv = Math.max(1, b.lvl); P = X.castle(lv, b.cul, se === 3 && !STYLE[b.cul].isl); if (wk) P.put(X.atlas.art.ech1, 0, 4, { a: 0.95 }); } else P = paint(g, b, p, se, { cap, rise: p.rise.map(q => q.i), work: wk ? { k: wk.k, l: Math.min(3, b.bld[wk.k] + 1), pr: ((pr * 5 | 0) + 0.5) / 5 } : null });
-    return b._px = { key, P, walk: P.walk, t: now, ver: (e ? e.ver : 0) + 1, tex: e && e.tex, tv: e && e.tv, gen: e && e.gen };
+    // une seule fiche par lieu, toujours la même : elle possède sa texture. Deux fiches pour une texture, et le ménage de l'une effacerait l'image de l'autre.
+    const q = e || (b._px = { ver: 0, tex: null }); q.key = key; q.P = P; q.walk = P.walk; q.t = now; q.ver++; return q;
   }
   /* rd : Renderer. Tracé adouci des routes. */
   smooth(g, r) {
