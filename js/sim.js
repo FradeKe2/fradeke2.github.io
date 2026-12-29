@@ -164,9 +164,9 @@ class Game {
   get season() { return R.seasons[((this.tick / R.season) | 0) % 4]; }
   get year() { return 1180 + ((this.tick / (R.season * 4)) | 0); }
   recalc(p) {
-    let g = R.goldBase + p.cells * R.goldLand, cap = 0, n = 0, camp = 0, forge = 0; if (p.kind === 'minor') g *= 0.5;
-    for (const b of this.blds) if (b && b.owner === p.id && b.type === 'ville') { n++; if (b.ruin) { cap += b.pop * R.capTownPop; continue; } /* une ville en ruine ne donne plus rien */ cap += R.capTown + b.pop * R.capTownPop + b.bld.ferme * R.capFarm; camp += b.bld.camp; forge += b.bld.forge; g += this.townGold(b); }
-    p.towns = n; { const c = this.blds[p.capital]; if (!c || c.owner !== p.id || c.type !== 'ville') { let best = -1, bp = 0; this.blds.forEach((b, k) => { if (b && b.owner === p.id && b.type === 'ville' && b.pop > bp) { bp = b.pop; best = k; } }); p.capital = best; } } p.cap = R.capBase + R.capLand * Math.pow(Math.max(0, p.fert), R.capExp) + cap;
+    let g = R.goldBase + p.cells * R.goldLand, cap = 0, n = 0, camp = 0, forge = 0, urb = 0; if (p.kind === 'minor') g *= 0.5;
+    for (const b of this.blds) if (b && b.owner === p.id && b.type === 'ville') { n++; urb += b.pop; if (b.ruin) { cap += b.pop * R.capTownPop; continue; } /* une ville en ruine ne donne plus rien */ cap += R.capTown + b.pop * R.capTownPop + b.bld.ferme * R.capFarm; camp += b.bld.camp; forge += b.bld.forge; g += this.townGold(b); }
+    p.towns = n; p.urb = urb; { const c = this.blds[p.capital]; if (!c || c.owner !== p.id || c.type !== 'ville') { let best = -1, bp = 0; this.blds.forEach((b, k) => { if (b && b.owner === p.id && b.type === 'ville' && b.pop > bp) { bp = b.pop; best = k; } }); p.capital = best; } } p.cap = R.capBase + R.capLand * Math.pow(Math.max(0, p.fert), R.capExp) + cap;
     p.drill = Math.min(0.45, camp * 0.05); p.steel = Math.min(0.24, forge * 0.04);
     p.gross = g * this.season.gold * this.pace; p.trib = 0;
   }
@@ -182,6 +182,8 @@ class Game {
   allied(a, b) { if (!a || !b) return false; if (a === b) return true; const A = this.players[a], B = this.players[b]; if (A.suz === b || B.suz === a || (A.suz && A.suz === B.suz) || this.pact[a * this.N + b] > this.tick) return true; const x = this.dip(a), y = this.dip(b); return (x !== a || y !== b) && this.pact[x * this.N + y] > this.tick; }
   hostile(a, b) { const N = this.N; return !this.allied(a, b) && this.tick - Math.max(this.war[a * N + b], this.war[b * N + a]) < R.hostile; }
   borders(a, b) { return this.adj[a * this.N + b]; }
+  /* Tous les habitants d'un royaume : ceux des villes, ceux des campagnes, et les hommes partis à la guerre */
+  people(p) { return this.power(p) + (p.urb || 0); }
   power(p) { let t = p.pop; for (const a of this.attacks) if (a.from === p.id) t += a.troops; for (const s of this.ships) if (s.from === p.id) t += s.troops; return t; }
   realm(id) { let c = this.players[id].cells; for (const q of this.players) if (q && q.suz === id) c += q.cells; return c; }
   setPact(a, b) { const N = this.N; this.pact[a * N + b] = this.pact[b * N + a] = this.tick + R.pact; this.attacks = this.attacks.filter(t => { if ((t.from === a && t.to === b) || (t.from === b && t.to === a)) { this.players[t.from].pop += t.troops; return false; } return true; }); this.widen(a, b); this.mood(a, b, 15); this.mood(b, a, 15); this.ev('pacte', { a, b }); }
@@ -239,7 +241,7 @@ class Game {
     this.seed_(a); if (!a.heap.size) return null;
     if (this.pokes.length) { troops = a.troops = a.sent = this.sortie(a, troops); if (!troops) return null; } P.pop -= troops;
     if (to) {
-      const fresh = !this.hostile(from, to); this.war[from * N + to] = this.tick;
+      const fresh = !this.hostile(from, to); this.arm(from, to);
       if (fresh) { this.quarrel(from, to); this.comb(from); this.comb(to); this.mood(to, from, -45); this.ev('guerre', { a: from, b: to }); for (const q of this.players) if (q && q.alive && q.id !== from && this.allied(q.id, to)) this.mood(q.id, from, -20); } else this.mood(to, from, -4);
     }
     this.attacks.push(a); return a;
@@ -302,7 +304,7 @@ class Game {
   }
   stepAttack(a) {
     const P = this.players[a.from], { owner, ter, nb, w } = this; let D = null, L = this.tempo(a.to, a.troops); if (a.troops < 1) return false; const held = this.besieges(a);
-    if (a.to) { D = this.players[a.to]; if (!D.alive || this.allied(a.from, a.to)) { P.pop += a.troops; return false; } this.war[a.from * this.N + a.to] = this.tick; }
+    if (a.to) { D = this.players[a.to]; if (!D.alive || this.allied(a.from, a.to)) { P.pop += a.troops; return false; } this.arm(a.from, a.to); }
     if (!a.path) L *= Math.max(0.3, Math.min(1, a.troops / Math.max(1, a.heap.size * 0.8))); // sans flèche, les hommes s'étirent sur toute la frontière
     if (a.cut) L *= 0.7; if (held) { a.tm = this.tick; if (a.end) { a.end = this.tick; return true; } } // la flèche est finie, mais le siège continue
     a.clock += L / R.tps;
@@ -316,9 +318,9 @@ class Game {
       const t = a.heap.k[0], i = a.heap.pop(); this.mark[i] = 0; const o = owner[i]; if (!this.prey(a, o)) continue;
       let ok = false; for (const d of nb) if (owner[i + d] === a.base && ter[i + d] >= 2) ok = true; const f = ok || !a.ford.length ? null : a.ford.find(f => f.j === i); if (!ok && (!f || owner[f.i] !== a.base)) continue; if (this.core[i] >= 0 && this.stands(a, i, o)) continue;
       let loss = this.lossPer(a.from, o, a.troops, i) * (a.cut ? 1.25 : 1) * (this.open(i) ? 0.3 : 1); if (f && !f.b) { f.done = this.tick; loss += Math.min(a.troops * 0.5, 3 + a.troops * R.ford.loss * (o ? 1.6 : 1)); }
-      if (a.troops < loss) { P.lost += a.troops; a.troops = 0; return false; }
-      a.troops -= loss; P.lost += loss;
-      if (o) { const E = this.players[o], dl = Math.min(E.pop, E.pop / Math.max(1, E.cells) * R.defLoss); E.pop -= dl; E.lost += dl; P.slain += dl; E.slain += loss; }
+      if (a.troops < loss) { P.lost += a.troops; this.toll(a.from, o, 'f', a.troops); a.troops = 0; return false; }
+      a.troops -= loss; P.lost += loss; this.toll(a.from, o, 'f', loss);
+      if (o) { const E = this.players[o], dl = Math.min(E.pop, E.pop / Math.max(1, E.cells) * R.defLoss); E.pop -= dl; E.lost += dl; P.slain += dl; E.slain += loss; this.toll(o, a.from, 'f', dl); this.won(a.base, o, a.from); }
       this.take(i, a.base); a.won++; a.dry = 0;
       const x = i % w, y = (i / w) | 0; if (a.path) { const e = this.off(a, x + 0.5, y + 0.5); if (e < a.hw && this.mu > a.u) a.u = this.mu; if (e < a.hw && this.mu > a.u - 8) { a.cx += (x - a.cx) * 0.06; a.cy += (y - a.cy) * 0.06; } } else { a.cx += (x - a.cx) * 0.02; a.cy += (y - a.cy) * 0.02; }
       this.spread(a, i, Math.max(t, a.clock - 1));
@@ -330,7 +332,7 @@ class Game {
   /* Une offensive sans flèche tient toute la frontière commune */
   reachOf(a) { return a.path ? a.hw : Math.max(a.hw, this.borders(a.base, a.to) * 0.35); }
   clash() {
-    const L = this.attacks; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j]; if (!a.to || !b.to || (a.to !== b.from && a.to !== b.base) || (b.to !== a.from && b.to !== a.base)) continue; const d = Math.hypot(a.cx - b.cx, a.cy - b.cy); if (d > 10 + (this.reachOf(a) + this.reachOf(b)) * 0.7) continue; const m = Math.min(a.troops, b.troops, 4 + Math.min(a.troops, b.troops) * 0.09), A = this.players[a.from], B = this.players[b.from]; a.troops -= m; b.troops -= m; A.lost += m; B.lost += m; A.slain += m; B.slain += m; a.melee = b.melee = this.tick; }
+    const L = this.attacks; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j]; if (!a.to || !b.to || (a.to !== b.from && a.to !== b.base) || (b.to !== a.from && b.to !== a.base)) continue; const d = Math.hypot(a.cx - b.cx, a.cy - b.cy); if (d > 10 + (this.reachOf(a) + this.reachOf(b)) * 0.7) continue; const m = Math.min(a.troops, b.troops, 4 + Math.min(a.troops, b.troops) * 0.09), A = this.players[a.from], B = this.players[b.from]; a.troops -= m; b.troops -= m; A.lost += m; B.lost += m; A.slain += m; B.slain += m; this.toll(a.from, b.from, 'f', m); this.toll(b.from, a.from, 'f', m); a.melee = b.melee = this.tick; }
   }
   fall(D, by) {
     if (!D.alive) return; D.alive = false; this.unbind(D.id); if (by) { by.gold += D.gold * 0.6 + 100; by.kills++; } D.gold = 0; D.pop = 0; D.rank = this.players.filter(p => p && p.alive && p.kind !== 'minor').length + 1;
@@ -361,14 +363,14 @@ class Game {
     const port = this.hasPort(from); if (!port && P.gold < R.fleetGold) return 'or'; troops = Math.min(troops | 0, P.pop | 0); if (troops < 50) return 'troupes';
     if (this.ships.filter(s => s.from === from).length >= 4) return 'max';
     if (!port) P.gold -= R.fleetGold; P.pop -= troops; this.ships.push({ id: this.aid++, from, troops, path: route.path, land: route.land, p: 0, v: (port ? 0.8 : 0.5) * Math.sqrt(this.pace) });
-    if (route.to) { const f = !this.hostile(from, route.to); this.war[from * this.N + route.to] = this.tick; if (f) { this.quarrel(from, route.to); this.comb(from); this.comb(route.to); this.mood(route.to, from, -30); this.ev('flotte', { a: from, b: route.to }); } }
+    if (route.to) { const f = !this.hostile(from, route.to); this.arm(from, route.to); if (f) { this.quarrel(from, route.to); this.comb(from); this.comb(route.to); this.mood(route.to, from, -30); this.ev('flotte', { a: from, b: route.to }); } }
     return null;
   }
   landShip(s) {
     const P = this.players[s.from], o = this.owner[s.land]; if (!P.alive) return;
     if (o === s.from || this.allied(s.from, o)) { P.pop += s.troops; return; }
     const cx = s.land % this.w, cy = (s.land / this.w) | 0; let t = s.troops * (1 - R.ford.loss * (o ? 1.6 : 1)); this.heads.push({ id: s.from, i: s.land, t: this.tick }); let near = 0; for (let y = cy - 4; y <= cy + 4 && !near; y++) for (let x = cx - 4; x <= cx + 4; x++) { const i = y * this.w + x; if ((x - cx) ** 2 + (y - cy) ** 2 <= 18 && this.ter[i] >= 2 && this.owner[i] === o && !this.stands(null, i, o)) { near = 1; break; } } // sous les murs d'un port, on prend pied au bord de l'eau
-    for (let y = cy - 4; y <= cy + 4; y++) for (let x = cx - 4; x <= cx + 4; x++) { if ((x - cx) ** 2 + (y - cy) ** 2 > 18) continue; const i = y * this.w + x; if (x < 1 || y < 1 || x >= this.w - 1 || y >= this.h - 1 || this.ter[i] < 2 || this.owner[i] !== o) continue; if (this.stands(null, i, o) && (near || (x - cx) ** 2 + (y - cy) ** 2 > 3 || this.bAt[i] >= 0)) continue; const l = this.lossPer(s.from, o, t, i); if (t < l) continue; t -= l; P.lost += l; if (o) { const D = this.players[o]; D.pop = Math.max(0, D.pop - l * 0.5); } this.take(i, s.from); }
+    for (let y = cy - 4; y <= cy + 4; y++) for (let x = cx - 4; x <= cx + 4; x++) { if ((x - cx) ** 2 + (y - cy) ** 2 > 18) continue; const i = y * this.w + x; if (x < 1 || y < 1 || x >= this.w - 1 || y >= this.h - 1 || this.ter[i] < 2 || this.owner[i] !== o) continue; if (this.stands(null, i, o) && (near || (x - cx) ** 2 + (y - cy) ** 2 > 3 || this.bAt[i] >= 0)) continue; const l = this.lossPer(s.from, o, t, i); if (t < l) continue; t -= l; P.lost += l; if (o) { const D = this.players[o], x = Math.min(D.pop, l * 0.5); D.pop -= x; D.lost += x; P.slain += x; D.slain += l; this.toll(s.from, o, 'f', l); this.toll(o, s.from, 'f', x); this.won(s.from, o, s.from); } this.take(i, s.from); }
     if (o && !this.players[o].cells) this.fall(this.players[o], P);
     if (t < 10) return; P.pop += t; this.adj[s.from * this.N + o] = Math.max(1, this.adj[s.from * this.N + o]); const s2 = s.path[Math.max(0, s.path.length - 14)], vx = cx - s2 % this.w, vy = cy - ((s2 / this.w) | 0), l = Math.hypot(vx, vy) || 1; this.attack(s.from, o, t, s.way && s.way.length > 1 ? s.way : [[cx + 0.5, cy + 0.5], [cx + vx / l * 34, cy + vy / l * 34]]);
   }
@@ -377,7 +379,7 @@ class Game {
   offerPact(from, to) { const B = this.players[to]; if (this.allied(from, to)) return [false, 'Vous êtes déjà liés.']; if (this.dip(from) !== from) return [false, 'Une marche n’a d’autre paix que celle de son suzerain.']; if (this.dip(to) !== to) return [false, `Nous n’avons d’autre paix que celle de ${this.players[B.suz].name}, notre suzerain. Voyez avec lui.`]; if (B.kind === 'human') { if (!this.events.some(e => e.type === 'offre' && e.a === from)) this.ev('offre', { a: from, b: to }); return [false, '']; } if (B.kind === 'minor' && !this.hostile(from, to) && this.r(to, from) > -30) { this.setPact(from, to); return [true, 'Un petit seigneur ne refuse pas la paix.']; } const r = this.pactAnswer(from, to); if (r[0]) this.setPact(from, to); else this.mood(to, from, -2); return r; }
   breakPact(from, to) { const N = this.N, P = this.players[from]; if (this.pact[from * N + to] > this.tick) { this.pact[from * N + to] = this.pact[to * N + from] = 0; P.traitor = this.tick + R.traitor; this.mood(to, from, -60); for (const q of this.players) if (q && q.alive && q.id !== from) this.mood(q.id, from, -18); this.ev('parjure', { a: from, b: to }); } }
   gift(from, to, g) { const P = this.players[from]; if (P.gold < g) return false; P.gold -= g; this.players[to].gold += g; this.mood(to, from, Math.min(45, 10 + g / 12)); return true; }
-  retreat(id, aid) { this.attacks = this.attacks.filter(a => { if (a.id === aid && a.from === id) { this.players[id].pop += a.troops * (a.cut ? 0.4 : 0.85); return false; } return true; }); }
+  retreat(id, aid) { this.attacks = this.attacks.filter(a => { if (a.id === aid && a.from === id) { const x = a.troops * (a.cut ? 0.6 : 0.15), P = this.players[id]; P.pop += a.troops - x; if (a.to) { P.lost += x; this.toll(id, a.to, 'h', x); } return false; } return true; }); }
   ev(type, o) { this.events.push(Object.assign({ type, t: this.tick }, o)); if (this.events.length > 400) this.events.splice(0, 200); }
 
   /* ---------- Un tour ---------- */
@@ -392,7 +394,7 @@ class Game {
     for (const s of this.traders) s.p += s.v; if (T % 5 === 0) { this.traders = this.traders.filter(s => { if (s.p < s.path.length - 1) return true; for (const id of s.a === s.b ? [s.a] : [s.a, s.b]) if (ps[id].alive) { ps[id].gold += s.gold; if (ps[id].kind === 'human') this.ev('commerce', { g: s.gold, i: s.path[s.path.length - 1] }); } return false; }); this.trade(); }
     this.caravans(); this.roadworks(); if (T % 5 === 2 && this.attacks.length > 1) this.clash();
     if (T % 10 === 4) this.oaths();
-    if (T % 5 === 3) this.sieges(); this.pockets();
+    if (T % 5 === 3) this.sieges(); this.pockets(); if (T % 10 === 6) this.armistice();
     if (T % 100 === 3) this.politics();
     for (const p of ps) if (p && p.alive && p.kind !== 'human' && T >= p.think) root.FeodalisAI.think(this, p);
     if (T % 20 === 0) this.check();
@@ -421,13 +423,13 @@ class Game {
   save() {
     const rle = []; let c = this.owner[0], n = 0; for (let i = 0; i < this.n; i++) if (this.owner[i] === c) n++; else { rle.push(c, n); c = this.owner[i]; n = 1; } rle.push(c, n);
     return { v: 3, key: this.map.key, opt: this.opt, seed: this.seed, tick: this.tick, aid: this.aid, players: this.players, rel: Array.from(this.rel, Math.round), pact: Array.from(this.pact), war: Array.from(this.war), blds: this.blds, owner: rle, lostShown: this.lostShown,
-      attacks: this.attacks.map(a => ({ from: a.from, base: a.base, to: a.to, troops: a.troops, sent: a.sent, path: a.path, len: a.len, via: a.via, xr: a.xr, hw: a.hw, u: a.u, end: a.end, cx: a.cx, cy: a.cy, won: a.won, t0: a.t0, sv: a.sv, cut: a.cut, tau: a.tau })), pokes: this.pokes.map(({ cells, ...q }) => q), heads: this.heads, ships: this.ships, roads: this.roads, caras: this.caras, usedNames: this.usedNames };
+      attacks: this.attacks.map(a => ({ from: a.from, base: a.base, to: a.to, troops: a.troops, sent: a.sent, path: a.path, len: a.len, via: a.via, xr: a.xr, hw: a.hw, u: a.u, end: a.end, cx: a.cx, cy: a.cy, won: a.won, t0: a.t0, sv: a.sv, cut: a.cut, tau: a.tau })), pokes: this.pokes.map(({ cells, ...q }) => q), feuds: [...this.feuds.values()], heads: this.heads, ships: this.ships, roads: this.roads, caras: this.caras, usedNames: this.usedNames };
   }
   static load(map, s) {
     const g = new Game(map, s.opt); g.seed = s.seed; g.tick = s.tick; g.aid = s.aid; g.players = s.players; g.N = s.players.length; for (const p of g.players) if (p && p.suz) { p.lien = p.lien || 'tribut'; p.lienT = p.lienT || p.since || 0; } // anciennes parties : tout vassal était tributaire
     let i = 0; for (let k = 0; k < s.owner.length; k += 2) { g.owner.fill(s.owner[k], i, i + s.owner[k + 1]); i += s.owner[k + 1]; }
     g.rel = Float32Array.from(s.rel); g.pact = Int32Array.from(s.pact); g.war = Int32Array.from(s.war); g.blds = s.blds; g.bAt.fill(-1); g.blds.forEach((b, k) => { if (b) g.bAt[b.i] = k; });
-    g.lostShown = s.lostShown; g.events = []; g.ships = s.ships; g.roads = s.roads; g.caras = s.caras; g.usedNames = s.usedNames; g.traders = []; g.survey(); g.listBridges(); g.touch = []; g.listForts(); g.heads = s.heads || []; g.recut(s.pokes); for (const p of g.players) if (p && p.alive) { const inc = p.inc; g.recalc(p); p.inc = inc; }
+    g.lostShown = s.lostShown; g.events = []; g.ships = s.ships; g.roads = s.roads; g.caras = s.caras; g.usedNames = s.usedNames; g.traders = []; g.survey(); g.listBridges(); g.touch = []; g.listForts(); g.heads = s.heads || []; g.recut(s.pokes); for (const w of s.feuds || []) g.feuds.set(g.pair(w.a, w.b), w); for (const p of g.players) if (p && p.alive) { const inc = p.inc; g.recalc(p); p.inc = inc; }
     g.attacks = []; for (const a of s.attacks) { const t = Object.assign({ id: g.aid++, heap: new Heap(), clock: 0, ford: [], base: a.from }, a); g.seed_(t, 1); if (t.heap.size) g.attacks.push(t); else g.players[a.from].pop += a.troops; }
     return g;
   }

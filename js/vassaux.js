@@ -81,7 +81,7 @@ P.free = function (s, v) { if (this.players[v].suz !== s) return; this.unbind(v)
 /* L'indépendance se paie d'une guerre. Une marche qui se retourne frappe aussitôt, et entraîne les autres mécontents. */
 P.secede = function (v) {
   const V = this.players[v], s = V.suz, N = this.N, l = V.lien; if (!s) return 'Vous ne servez personne.'; this.unbind(v); this.unpact(v, s);
-  this.quarrel(v, s); this.war[v * N + s] = this.tick; this.mood(s, v, -60); this.mood(v, s, -20); this.ev('revolte', { a: v, b: s, lien: l }); this.sweep(); if (l !== 'marche') return null;
+  this.quarrel(v, s); this.arm(v, s); this.mood(s, v, -60); this.mood(v, s, -20); this.ev('revolte', { a: v, b: s, lien: l }); this.sweep(); if (l !== 'marche') return null;
   for (const q of this.vassals(s)) if (q.kind !== 'human' && this.r(q.id, s) < -35 && this.rnd() < 0.6) this.secede(q.id);
   if (V.kind !== 'human') { V.think = Math.max(V.think, this.tick + 30); this.attack(v, s, V.pop * 0.5); } return null;
 };
@@ -158,7 +158,7 @@ P.appeal = function (V, C, men) {
 };
 /* Le suzerain entre en guerre pour son vassal. S'il avait un pacte avec l'agresseur, c'est l'agresseur qui l'a vidé de son sens : pas de déshonneur. */
 P.join = function (s, v, c) {
-  const S = this.players[s], k = this.players[v].calls && this.players[v].calls[c]; this.unpact(s, c); this.war[s * this.N + c] = this.tick; if (k && k.come) return; if (k) k.come = this.tick;
+  const S = this.players[s], k = this.players[v].calls && this.players[v].calls[c]; this.unpact(s, c); this.arm(s, c); if (k && k.come) return; if (k) k.come = this.tick;
   this.mood(c, s, -20); this.mood(v, s, 10); this.ev('secours', { a: s, b: v, c }); if (S.kind !== 'human') S.think = Math.min(S.think, this.tick + (15 + this.rnd() * 25) / this.pace | 0);
 };
 /* Par où porter secours : sa propre frontière, sinon la terre du vassal, sinon la mer. Rend [hommes partis, chemin] ou null. */
@@ -199,7 +199,7 @@ P.ban = function (M, S, C, want) {
 /* Le contingent part : dans la flèche du suzerain, sinon par sa propre frontière, sinon depuis la terre du suzerain */
 P.contingent = function (m, c, n) {
   const M = this.players[m], s = M.suz, p0 = M.pop, had = new Set(this.attacks), L = this.attacks.filter(a => a.from === s && a.to === c && a.base === s && a.path && !a.end && a.u < a.len * 0.6).sort((a, b) => b.troops - a.troops)[0];
-  if (this.allied(m, c)) { if (this.dip(m) === m) return 0; this.unpact(m, c); } if (!this.hostile(m, c)) this.mood(c, m, -20); this.war[m * this.N + c] = this.tick;
+  if (this.allied(m, c)) { if (this.dip(m) === m) return 0; this.unpact(m, c); } if (!this.hostile(m, c)) this.mood(c, m, -20); this.arm(m, c);
   const a = L && this.attack(m, c, n, L.path.map(q => [q[0], q[1]]), s) || this.borders(m, c) >= 8 && this.attack(m, c, n) || this.borders(s, c) > 0 && this.attack(m, c, n, null, s); if (!a) return 0;
   if (!had.has(a)) a.sv = s; const k = Math.round(p0 - M.pop); this.ev('renfort', { a: m, b: s, c, n: k }); return k;
 };

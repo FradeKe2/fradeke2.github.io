@@ -17,7 +17,7 @@ R.poche = { max: 20000, crumb: 12, free: 420, time: 90, big: 1500, loss: 0.6, sp
 
 P.warSetup = function () {
   this.core = new Int16Array(this.n).fill(-1); this.coreOf = []; this.pid = new Uint16Array(this.n); this.cut = new Uint8Array(this.n);
-  this.pokes = []; this.pk = new Map(); this.uid = 0; this.heads = []; this.combs = []; this.probe = null; this.seen = null;
+  this.pokes = []; this.pk = new Map(); this.uid = 0; this.heads = []; this.combs = []; this.probe = null; this.seen = null; this.feuds = new Map();
 };
 
 /* ---------- Sièges ---------- */
@@ -65,8 +65,8 @@ P.sieges = function () {
     if (!b.sg) { b.sg = { by: A.from, p: b.wear || 0, men: 0, t0: T, x: b.x, y: b.y, last: T, toll: 0, pop: b.pop }; b.wear = 0; this.ev('siege', { a: A.from, b: b.owner, k, name: b.name, i: b.i }); }
     const s = b.sg, f = this.siegePace(men, W.need) * this.heat(b); s.by = A.from; s.men = Math.round(men); s.last = T; if (owner[(s.y | 0) * this.w + (s.x | 0)] !== A.base) this.pitch(b, A, l[0][1]);
     const toll = Math.min(men, W.need) * S.toll * this.pace / R.tps * this.season.loss * dt; s.toll += toll;
-    for (const [a, , m] of l) { const x = Math.min(a.troops, toll * m / men || 0), F = this.players[a.from]; a.troops -= x; F.lost += x; D.slain += x; }
-    { const x = Math.min(D.pop * 0.02, toll * S.back); D.pop -= x; D.lost += x; this.players[A.from].slain += x; }
+    for (const [a, , m] of l) { const x = Math.min(a.troops, toll * m / men || 0), F = this.players[a.from]; a.troops -= x; F.lost += x; D.slain += x; this.toll(a.from, b.owner, 's', x); }
+    { const x = Math.min(D.pop * 0.02, toll * S.back); D.pop -= x; D.lost += x; this.players[A.from].slain += x; this.toll(b.owner, A.from, 's', x); }
     if (!f) { s.p = Math.max(0, s.p - dt * this.pace / (S.rest * R.tps)); continue; } s.p += dt * f / W.time; for (const e of l) e[0].gain = T;
     if (s.p >= 1) { s.p = 1; s.open = T; this.breach(l); this.listForts(); }
   }
@@ -84,9 +84,9 @@ P.pitch = function (b, a, H) {
 P.seize = function (k, id, prev) {
   const b = this.blds[k], s = b.sg; b.owner = id; b.sg = null; b.wear = 0; if (!id) return; const site = b.work && b.work.k === 'renov'; b.work = null;
   if (b.type === 'fort') { this.bAt[b.i] = -1; this.blds[k] = null; this.ev('ruine', { a: id, b: prev, name: b.name, i: b.i }); return; }
-  if (prev && !this.kin(id, prev)) { b.sack = this.tick; if (site) b.ruin = 2;
+  if (prev && !this.kin(id, prev)) { b.sack = this.tick; const p0 = b.pop; if (site) b.ruin = 2;
     if (b.ruin) { if (id !== b.lord) b.pop = Math.max(60, b.pop * 0.92); } // déjà en ruine : rien de plus à brûler
-    else if (this.tier(b)) this.burn(b, prev, s); else { b.pop = Math.max(60, b.pop * 0.78); b.pros = Math.max(5, b.pros - 28); if (b.bld.murailles) b.bld.murailles--; } }
+    else if (this.tier(b)) this.burn(b, prev, s); else { b.pop = Math.max(60, b.pop * 0.78); b.pros = Math.max(5, b.pros - 28); if (b.bld.murailles) b.bld.murailles--; } this.toll(prev, id, 'v', p0 - b.pop); this.won(id, prev, id, 'towns'); }
   this.ev('prise', { a: id, b: prev, name: b.name, i: b.i, ruin: b.ruin, razed: Object.assign({}, b.razed) });
 };
 /* Entre un suzerain et son vassal, une ville se cède, elle ne se pille pas */
@@ -109,6 +109,40 @@ P.ruins = function (b, k) {
   if (b.ruin !== 3) return; if (!w || w.k !== 'renov') { b.ruin = 2; return; }
   if (T < w.t1) { b.burn = w.b0 * (1 - (T - w.t0) / (w.t1 - w.t0)); return; } b.work = null; b.ruin = 0; b.burn = 0; b.razed = {}; b.lord = 0; b.done = T; if (b.owner) this.ev('renove', { a: b.owner, k, name: b.name, i: b.i });
 };
+
+/* ---------- Le registre des guerres ---------- */
+/* Ce que chaque guerre coûte à chaque camp. Un registre par paire de royaumes : il s'ouvre au premier coup et se ferme avec la guerre.
+   Dans chaque camp, f : morts au combat ; s : dans les sièges ; h : de faim ou en retraite ; v : habitants des villes tués ;
+   land et towns : terres et villes prises à l'autre. by : qui a commencé. Ce registre ne change rien au jeu, il le raconte. */
+const camp = () => ({ f: 0, s: 0, h: 0, v: 0, land: 0, towns: 0 });
+P.pair = (a, b) => Math.min(a, b) * 4096 + Math.max(a, b);
+P.feud = function (a, b) { return this.feuds.get(this.pair(a, b)) || null; };
+/* a prend les armes contre b, ou les garde */
+P.arm = function (a, b) { this.war[a * this.N + b] = this.tick; if (!this.feud(a, b) && !this.allied(a, b)) this.feuds.set(this.pair(a, b), { a: Math.min(a, b), b: Math.max(a, b), by: a, t0: this.tick, c: [camp(), camp()] }); };
+P.toll = function (id, foe, k, n) { if (!foe || !(n > 0)) return; const w = this.feud(id, foe); if (w) w.c[id === w.a ? 0 : 1][k] += n; };
+/* id prend une terre ou une ville à foe ; à défaut de guerre entre eux, c'est celui qui combat depuis ses terres (from) qui l'inscrit */
+P.won = function (id, foe, from, k = 'land') { if (!foe) return; const w = this.feud(id, foe) || this.feud(from, foe); if (w) w.c[foe === w.a ? 1 : 0][k]++; };
+/* Une guerre s'éteint quand plus personne n'attaque depuis deux minutes, ou d'un coup : paix, hommage, chute d'un royaume */
+P.armistice = function () {
+  for (const [k, w] of this.feuds) { const A = this.players[w.a], B = this.players[w.b]; if (A.alive && B.alive && this.hostile(w.a, w.b)) continue;
+    this.feuds.delete(k); this.ev('finguerre', { a: w.a, b: w.b, w, why: !A.alive || !B.alive ? 'chute' : this.allied(w.a, w.b) ? 'paix' : 'lasse' }); }
+};
+/* Les guerres d'un royaume, la plus ancienne d'abord */
+P.feudsOf = function (id) { return [...this.feuds.values()].filter(w => w.a === id || w.b === id); };
+/* Ceux qui défendent une place assiégée : habitants en armes et hommes du royaume accourus */
+P.garrison = function (b) { const D = this.players[b.owner]; if (b.type === 'fort') return R.siege.fort.men * b.lvl * 0.5 + D.pop * R.siege.fort.part * b.lvl; const n = b.sg ? b.sg.pop : b.pop; return n * R.siege.folk + D.pop * R.siege.part[this.tier({ pop: n })]; };
+/* L'état des forces de « id » dans sa guerre contre « foe ». att : partis à l'attaque ; def : ceux qui tiennent la terre attaquée ;
+   cut : encerclés ; sea : en mer ; front : tous ceux-là ; stock : hommes restés au pays ; dead : tous les morts ; sieges : places qu'il assiège */
+P.muster = function (id, foe) {
+  const X = this.players[id], w = this.feud(id, foe), c = w ? w.c[id === w.a ? 0 : 1] : camp(), o = { att: 0, def: 0, cut: 0, sea: 0, stock: Math.round(X.pop), sieges: [], c }; let strip = 0;
+  for (const a of this.attacks) { if (a.from === id && a.to === foe) o[a.cut ? 'cut' : 'att'] += a.troops; if (a.from === foe && a.to === id) strip += a.path ? 2 * a.hw : this.borders(id, a.base); }
+  for (const s of this.ships) if (s.from === id && this.owner[s.land] === foe) o.sea += s.troops;
+  let near = X.pop / Math.max(1, X.cells) * Math.min(X.cells, strip * 8), shut = 0; for (const q of this.pokes) if (q.id === id && q.by === foe) shut += q.men;
+  this.blds.forEach((b, k) => { if (!b || !b.sg || b.sg.open || b.ruin && b.type === 'fort') return; if (b.owner === id && b.sg.by === foe) near += this.garrison(b); else if (b.owner === foe && b.sg.by === id) o.sieges.push(k); });
+  o.cut += shut; o.def = Math.min(Math.max(0, X.pop * 0.9 - shut), near); for (const k of ['att', 'def', 'cut', 'sea']) o[k] = Math.round(o[k]); o.front = o.att + o.def + o.cut + o.sea; o.dead = c.f + c.s + c.h + c.v; return o;
+};
+/* Envoyer du renfort à une offensive en cours. Rend les hommes partis. */
+P.reinforce = function (id, aid, n) { const a = this.attacks.find(t => t.id === aid && t.from === id), p = this.players[id]; n = Math.min(n | 0, p.pop | 0); if (!a || a.cut || n < 10) return 0; p.pop -= n; a.troops += n; a.sent += n; return n; };
 
 /* ---------- Terres encerclées ---------- */
 /* On ne cherche qu'autour des terres qui viennent de changer de main, un peu à chaque tour. Une terre libre fermée par un seul
@@ -170,20 +204,20 @@ P.mend = function (i, id) {
 P.starve = function (dt) {
   const T = this.tick, C = R.poche; for (const q of this.pokes.slice()) { if (this.pk.get(q.uid) !== q) continue;
     const D = this.players[q.id], B = this.players[q.by]; if (!D.alive || !B.alive || !this.hostile(q.id, q.by)) { this.check1(q); continue; }
-    this.war[q.by * this.N + q.id] = T; const m = q.men; q.tau += dt * this.pace / (C.time * R.tps * q.food * Math.max(1, Math.sqrt(q.n / C.big))); this.crew(q); const x = Math.max(0, Math.min(D.pop, m - q.men)); D.pop -= x; D.lost += x; B.slain += x;
+    this.arm(q.by, q.id); const m = q.men; q.tau += dt * this.pace / (C.time * R.tps * q.food * Math.max(1, Math.sqrt(q.n / C.big))); this.crew(q); const x = Math.max(0, Math.min(D.pop, m - q.men)); D.pop -= x; D.lost += x; B.slain += x; this.toll(q.id, q.by, 'h', x);
     if (q.tau >= 1 || T - q.last >= 50) this.check1(q); }
 };
 /* Vérifie qu'une poche est toujours fermée, et prend sa reddition si elle est à bout */
 P.check1 = function (q) { q.last = this.tick; const s = this.pid[q.i] === q.uid ? q.i : q.cells.find(i => this.pid[i] === q.uid); if (s == null) return this.drop(q); this.judge(s, this.stamp += 2); const u = this.pid[s], z = u && this.pk.get(u); if (z && z.tau >= 1) { const L = z.cells.filter(i => this.pid[i] === u); this.yield_(z.id, z.by, L, 0, z); } };
 P.yield_ = function (a, by, L, men, q) {
-  const D = this.players[a], B = this.players[by], m = Math.min(D.pop * 0.8, men); D.pop -= m; D.lost += m; B.slain += m; if (L.length > 40) this.ev('poche', { a: by, b: a, n: L.length, i: q ? q.i : L[L.length >> 1] });
-  if (q) this.attacks = this.attacks.filter(t => { if (!t.cut || t.from !== a || this.pid[t.at] !== q.uid) return true; D.lost += t.troops; B.slain += t.troops; return false; });
-  for (const i of L) if (this.owner[i] === a) this.take(i, by); if (!D.cells) this.fall(D, B);
+  const D = this.players[a], B = this.players[by], m = Math.min(D.pop * 0.8, men); D.pop -= m; D.lost += m; B.slain += m; this.toll(a, by, 'h', m); if (L.length > 40) this.ev('poche', { a: by, b: a, n: L.length, i: q ? q.i : L[L.length >> 1] });
+  if (q) this.attacks = this.attacks.filter(t => { if (!t.cut || t.from !== a || this.pid[t.at] !== q.uid) return true; D.lost += t.troops; B.slain += t.troops; this.toll(a, by, 'h', t.troops); return false; });
+  for (const i of L) if (this.owner[i] === a) { this.won(by, a, by); this.take(i, by); } if (!D.cells) this.fall(D, B);
 };
 /* Offensives dont la terre de départ est coupée : plus de vivres ni de renforts. a.at : une case tenue tout près du front. */
 P.strand = function (dt) {
   for (const a of this.attacks) { const q = this.grip(a); a.cut = q ? 1 : 0; if (!q) { a.tau = 0; continue; }
-    const t = a.tau || 0, z = Math.min(1, t + dt * this.pace / (R.poche.time * R.tps)), m = z >= 1 ? a.troops : a.troops * (1 - Math.pow((1 - z) / (1 - t), 1.2)), F = this.players[a.from]; a.tau = z; a.troops -= m; F.lost += m; this.players[q.by].slain += m; }
+    const t = a.tau || 0, z = Math.min(1, t + dt * this.pace / (R.poche.time * R.tps)), m = z >= 1 ? a.troops : a.troops * (1 - Math.pow((1 - z) / (1 - t), 1.2)), F = this.players[a.from]; a.tau = z; a.troops -= m; F.lost += m; this.players[q.by].slain += m; this.toll(a.from, q.by, 'h', m); }
 };
 /* La poche d'où combat une offensive, s'il y en a une : on regarde les terres tenues derrière ses cases les plus avancées */
 P.grip = function (a) {
