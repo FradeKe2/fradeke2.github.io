@@ -67,7 +67,8 @@ function rescue(g, p) {
 
 function minor(g, p) {
   p.think = g.tick + (90 + (g.rnd() * 90 | 0)) / g.pace | 0; repair(g, p);
-  if (p.cells < R.minor.max && p.pop > p.cap * 0.42 && g.borders(p.id, 0) && !g.attacks.some(a => a.from === p.id)) return void grow(g, p, p.pop * 0.22);
+  const place = g.fief() - p.cells; // il n'envoie que ce qu'il faut pour finir son fief, sinon il en prendrait deux fois trop
+  if (place > 60 && p.pop > p.cap * 0.42 && g.borders(p.id, 0) && !g.attacks.some(a => a.from === p.id)) return void grow(g, p, Math.min(p.pop * 0.22, place * g.lossPer(p.id, 0)));
   const foe = g.attacks.filter(a => a.to === p.id).sort((a, b) => b.troops - a.troops)[0];
   if (foe && p.pop > p.cap * 0.2 && g.rnd() < 0.6 && !g.attacks.some(a => a.from === p.id && a.to === foe.from)) g.attack(p.id, foe.from, p.pop * 0.25);
 }

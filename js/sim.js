@@ -11,7 +11,7 @@ const R = {
   // terrain :      mer lac plaine forêt colline mont. aride
   cost:            [0,  0,  1,    1.45, 1.6,    2.6,  1.2],
   fert:            [0,  0,  1,    0.7,  0.55,   0.2,  0.4],
-  start: { pop: 320, gold: 150, r: 9 }, minor: { pop: 260, gold: 0, r: 8, max: 6000 },
+  start: { pop: 320, gold: 150, r: 9 }, minor: { pop: 260, gold: 0, r: 8, max: 6000, part: 0.3, n: 100 }, // un petit seigneur s'arrête à max cases ; à eux tous, ils ne visent pas plus que cette part des terres. n : combien, si l'on ne choisit pas
   capBase: 700, capLand: 1.15, capExp: 0.82, capTown: 160, capTownPop: 0.24, capFarm: 120,
   growth: 0.0072, growthFlat: 0.0006, growthSoft: 90000, // au-delà, un grand royaume se repeuple moins vite
   neutralLoss: 0.068, neutralSpeed: 1.6,          // vitesses : cases par seconde en plaine
@@ -61,7 +61,7 @@ class Game {
   /* map : {w,h,terrain:Uint8Array,cities,kings,land} */
   constructor(map, opt) {
     this.map = map; this.w = map.w; this.h = map.h; this.n = map.w * map.h;
-    this.opt = Object.assign({ seed: 1, diff: 1, minors: 24, name: 'Votre royaume', human: true, pos: null, pace: 1 }, opt);
+    this.opt = Object.assign({ seed: 1, diff: 1, minors: R.minor.n, name: 'Votre royaume', human: true, pos: null, pace: 1 }, opt);
     this.pace = R.paces[this.opt.pace] ? R.paces[this.opt.pace].k : 1;
     // look : terrain à dessiner. ter : terrain de jeu, où un fleuve est une eau qu'il faut franchir
     this.ter = new Uint8Array(this.n); this.riv = new Uint8Array(this.n); this.look = new Uint8Array(this.n); this.bank = new Uint8Array(this.n); this.brg = new Uint8Array(this.n);
@@ -107,6 +107,8 @@ class Game {
     for (let a = 1; a < N; a++) for (let b = 1; b < N; b++) if (a !== b) this.rel[a * N + b] = (this.rnd() * 40 - 20) | 0;
     this.survey(); for (const p of this.players) if (p) this.recalc(p);
   }
+  /* Jusqu'où s'étend un petit seigneur : plus ils sont nombreux, plus leurs fiefs sont petits */
+  fief() { return this.fiefs = this.fiefs || Math.min(R.minor.max, Math.round(R.minor.part * this.landTotal / Math.max(1, this.players.reduce((n, p) => n + (p && p.kind === 'minor' ? 1 : 0), 0)))); }
   addPlayer(name, kind, ci) {
     const s = kind === 'minor' ? R.minor : R.start;
     const p = { id: this.players.length, name, kind, ci, pop: s.pop, gold: s.gold, cells: 0, fert: 0, cap: 5000, inc: 0, suz: 0, alive: true, traitor: 0, box: [1e9, 1e9, -1, -1], cx: 0, cy: 0, think: (this.rnd() * 30) | 0, kills: 0, lost: 0, slain: 0, built: 0,
@@ -414,7 +416,7 @@ class Game {
   /* Un monde déjà avancé, pour le décor du menu et les essais : chaque royaume grandit de quelques lieues */
   bloom(rounds) {
     let F = []; for (let i = 0; i < this.n; i++) if (this.owner[i] && this.ter[i] >= 2) F.push(i);
-    for (let r = 0; r < rounds && F.length; r++) { const G = []; for (const i of F) { let left = false; const o = this.owner[i]; for (const d of this.nb) { const j = this.ter[i + d] >= 2 ? i + d : this.riv[i + d] ? this.across(i, d) : -1; if (j < 0 || this.owner[j]) continue; if (this.rnd() < 0.62 / R.cost[this.ter[j]] && this.players[o].cells < (this.players[o].kind === 'minor' ? 5000 : 1e9)) { this.take(j, o); G.push(j); } else left = true; } if (left) G.push(i); } F = G; }
+    for (let r = 0; r < rounds && F.length; r++) { const G = []; for (const i of F) { let left = false; const o = this.owner[i]; for (const d of this.nb) { const j = this.ter[i + d] >= 2 ? i + d : this.riv[i + d] ? this.across(i, d) : -1; if (j < 0 || this.owner[j]) continue; if (this.rnd() < 0.62 / R.cost[this.ter[j]] && this.players[o].cells < (this.players[o].kind === 'minor' ? this.fief() * 0.83 : 1e9)) { this.take(j, o); G.push(j); } else left = true; } if (left) G.push(i); } F = G; }
     this.touch = []; this.survey(); this.tick += rounds * 60; for (const b of this.blds) if (b && b.owner) { b.pros = 60; b.pop = this.townCap(b) * (0.5 + this.rnd() * 0.4); b.next += rounds * 60; }
     for (const p of this.players) if (p) { this.recalc(p); p.pop = p.cap * 0.6; p.gold = 400; p.think = this.tick + this.rnd() * 60 | 0; } this.touch = [];
   }
