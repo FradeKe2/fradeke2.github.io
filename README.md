@@ -2,9 +2,9 @@
 
 Jeu de conquête médiéval en temps réel, en français, sur douze vraies cartes du monde vers 1180. Fondez un royaume, faites grandir vos villes, assiégez vos rivaux, tenez vos vassaux.
 
-**Jouer** : https://fradeke2.github.io/feodalis/
+**Jouer** : https://fradeke2.github.io/
 
-![Aperçu du jeu](feodalis/img/apercu.jpg)
+![Aperçu du jeu](img/apercu.jpg)
 
 ## Sources
 
