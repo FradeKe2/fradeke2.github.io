@@ -168,7 +168,7 @@ P.listBridges = function () {
 /* Le pont de la ville est tombé : le passage se ferme, l'autre rive se vide, et les routes qui le prenaient s'arrêtent au bord de l'eau ; elles seront refaites, plus vite, dès que la paix le permet */
 P.dropBridge = function (b) {
   b.faub = 0; const S = this.sill(b), cut = new Set(); this.roads.forEach((r, n) => { const k = r.path.findIndex(i => S.has(i)); if (k < 0 || !r.lv && r.p <= k) return; r.lv = 0; r.p = Math.max(0, k - 2); r.ok = 0; cut.add(n); });
-  if (cut.size) this.caras = this.caras.filter(c => !cut.has(c.r)); this.listBridges();
+  if (cut.size) this.caras = this.caras.filter(c => { if (!cut.has(c.r)) return true; const A = this.blds[c.a]; if (A && A.owner) this.lose(A.owner, c.gold, b.i); return false; }); this.listBridges();
 };
 P.roadWhy = function (r) { const N = R.road.lv[r.lv], A = this.blds[r.a], B = this.blds[r.b]; if (!N) return ''; if (r.use < N.use) return `${N.name} après ${N.use - r.use} caravane${N.use - r.use > 1 ? 's' : ''}`; return Math.min(this.tier(A), this.tier(B)) < N.tier || A.pop + B.pop < N.pop ? `${N.name} quand les villes auront grandi` : ''; };
 P.roadworks = function () {
@@ -190,14 +190,14 @@ P.safeRoad = function (r) { const A = this.blds[r.a], B = this.blds[r.b]; return
 P.caravans = function () {
   const T = this.tick; for (const c of this.caras) c.p += c.v;
   if (T % 5) return;
-  this.caras = this.caras.filter(c => { const r = this.roads[c.r]; if (c.p < r.path.length - 1) return true; const A = this.blds[c.a], B = this.blds[c.b]; if (!A || !B || !A.owner || !B.owner || this.hostile(A.owner, B.owner)) return false; r.use++; B.pop += c.pop; A.trade += 1; B.trade += 1; for (const id of A.owner === B.owner ? [A.owner] : [A.owner, B.owner]) { const p = this.players[id]; p.gold += c.gold; if (p.kind === 'human') this.ev('commerce', { g: c.gold, i: B.i, n: c.pop }); } return false; });
+  this.caras = this.caras.filter(c => { const r = this.roads[c.r]; if (c.p < r.path.length - 1) return true; const A = this.blds[c.a], B = this.blds[c.b]; if (!A || !B || !A.owner || !B.owner || B.ruin || this.hostile(A.owner, B.owner)) { if (A && A.owner) this.lose(A.owner, c.gold, B && B.i); return false; } r.use++; this.deal(c.a, c.b, A.owner, B.owner, c.gold, 0, c.r); B.pop += c.pop; A.trade += 1; B.trade += 1; for (const id of A.owner === B.owner ? [A.owner] : [A.owner, B.owner]) { const p = this.players[id]; p.gold += c.gold; if (p.kind === 'human') this.ev('commerce', { g: c.gold, i: B.i, n: c.pop }); } return false; });
   if (T % 20) return; for (const b of this.blds) if (b && b.type === 'ville') b.links = 0;
-  const by = {}; this.roads.forEach((r, i) => { if (r.lv && this.safeRoad(r)) { this.blds[r.a].links++; this.blds[r.b].links++; (by[r.a] = by[r.a] || []).push(i); (by[r.b] = by[r.b] || []).push(i); } });
+  const by = {}; this.roads.forEach((r, i) => { if (r.lv && this.safeRoad(r) && !this.blds[r.a].ruin && !this.blds[r.b].ruin) { this.blds[r.a].links++; this.blds[r.b].links++; (by[r.a] = by[r.a] || []).push(i); (by[r.b] = by[r.b] || []).push(i); } });
   for (const k in by) { const b = this.blds[k]; if (T < b.next || b.siege > 1 || b.ruin) continue; b.next = T + 520 / (1 + 0.6 * b.bld.marche + 0.15 * (b.bld.pont || 0)) / (0.6 + b.pros / 100) * (0.7 + this.rnd() * 0.6) | 0; const ri = by[k][(this.rnd() * by[k].length) | 0], r = this.roads[ri], to = r.a === +k ? r.b : r.a, d = this.blds[to]; this.caras.push({ a: +k, b: to, r: ri, back: r.a !== +k, p: 0, v: 0.1 + 0.03 * r.lv + this.rnd() * 0.03, gold: Math.round((4 + r.path.length * 0.05) * (1 + 0.12 * (r.lv - 1)) * (1 + 0.15 * (b.bld.marche + d.bld.marche))), pop: Math.round((3 + this.rnd() * 6) * (1 + 0.4 * d.bld.marche)), s: this.rnd() }); }
 };
 P.trade = function () {
   const T = this.tick, ports = []; this.blds.forEach((b, k) => { if (b && b.type === 'ville' && b.owner && b.bld.port && b.dock >= 0 && !b.ruin) ports.push(k); }); if (ports.length < 2) return;
   for (const k of ports) { const b = this.blds[k]; if (T < b.sea) continue; b.sea = T + 420 / b.bld.port + this.rnd() * 150; const o = ports[(this.rnd() * ports.length) | 0], c = this.blds[o]; if (o === k || this.hostile(b.owner, c.owner)) continue;
-    const key = k + ':' + o; let r = this.routes.get(key); if (r === undefined) { r = this.bfs([c.dock], j => j === b.dock); this.routes.set(key, r); } if (r && r.length > 8) { this.traders.push({ a: b.owner, b: c.owner, path: r, p: 0, v: 0.55, gold: Math.round(8 + r.length * 0.06) }); b.trade += 1; c.trade += 1; } }
+    const r = this.chart(k, o); if (r && r.length > 8) { this.traders.push({ a: b.owner, b: c.owner, ka: k, kb: o, path: r, p: 0, v: 0.55, gold: Math.round(8 + r.length * 0.06) }); b.trade += 1; c.trade += 1; } }
 };
 })(typeof self !== 'undefined' ? self : globalThis);

@@ -11,6 +11,11 @@ function neighbours(g, p) {
   for (let b = 0; b < N; b++) { const l = g.adj[p.id * N + b]; if (!l) continue; if (!b) free = l; else if (g.players[b].alive) out.push([g.players[b], l]); }
   return [out, free];
 }
+/* Enfermé chez lui : tous ceux qui le touchent sont ses vassaux ou ses alliés. Rend alors les voisins de ses vassaux, avec la terre par où passer : [royaume, frontière, vassal], sinon null. Ce qu'on y prend revient au vassal. Là où il se bat déjà, au secours d'un des siens, ce n'est plus à dire ici. */
+function beyond(g, p, ns) {
+  const L = g.vassals(p.id), out = []; if (!L.length || ns.some(([q]) => !g.allied(p.id, q.id) && !g.leash(p.id, q.id))) return null;
+  for (const v of L) for (const q of g.players) if (q && q.alive && g.borders(v.id, q.id) > 8 && g.lord(q.id) !== p.id && !g.allied(v.id, q.id) && !g.attacks.some(a => a.from === p.id && a.to === q.id)) out.push([q, g.borders(v.id, q.id), v.id]); return out;
+}
 const busy = (g, p) => { let t = 0; for (const a of g.attacks) if (a.from === p.id) t += a.troops; return t; };
 
 /* Marcher droit devant depuis une case à soi : première terre étrangère rencontrée (un fleuve se franchit, la mer arrête) */
@@ -85,17 +90,17 @@ function buildings(g, p, ns) {
 function think(g, p) {
   if (p.kind === 'minor') return minor(g, p);
   const D = R.diff[g.opt.diff]; p.think = g.tick + D.think * (1 + g.rnd()) / g.pace | 0;
-  const [ns, free] = neighbours(g, p), fill = p.pop / p.cap, my = g.power(p), out = busy(g, p), winter = g.season.key === 'hiver';
+  const [ns, free] = neighbours(g, p), fill = p.pop / p.cap, my = g.power(p), out = busy(g, p), winter = g.season.key === 'hiver', G = g.league, heat = G && G.ids.includes(p.id) ? G.heat : 0, lack = heat && G.out < G.want, W = g.reign; // ligué contre le plus fort (victoire.js) ; lack : la ligue n'a pas encore mis assez d'hommes contre lui
 
   // 1. se défendre : relever ses villes, dégager celles qu'on assiège, aller à la rencontre du plus gros assaillant
   const save = repair(g, p), foes = g.attacks.filter(a => a.to === p.id).sort((a, b) => b.troops - a.troops); if ((foes.length || g.pokes.length) && fill > 0.12 && rescue(g, p)) return;
   if (foes.length && fill > 0.15 && !g.attacks.some(a => a.from === p.id && a.to === foes[0].from)) {
-    const f = foes[0]; if (f.troops > p.pop * 1.3 && g.rnd() < 0.35 && !g.allied(p.id, f.from)) g.offerPact(p.id, g.dip(f.from));
+    const f = foes[0]; if (f.troops > p.pop * 1.3 && g.rnd() < 0.35 && !g.allied(p.id, f.from) && !g.zeal(p.id, f.from)) g.offerPact(p.id, g.dip(f.from));
     if (g.attack(p.id, f.from, Math.min(p.pop * 0.45, f.troops * 1.15))) return;
   }
   // suzerains et vassaux (vassaux.js) : chercher un protecteur quand tout est perdu, voler au secours des siens, soigner son domaine
   if (foes.length && g.plead(p, foes) || g.succour(p)) return;
-  if (g.rnd() < 0.05) g.steward(p);
+  const loin = beyond(g, p, ns); if (g.rnd() < (W && W.id === p.id || loin ? 0.3 : 0.05)) g.steward(p, !!loin); if (G && G.ids.includes(p.id)) g.pledge(p, ns);
   // 2. s'étendre sur les terres libres
   if (free > 3 && fill > 0.3 && !g.attacks.some(a => a.from === p.id && !a.to && a.troops > p.pop * 0.3)) grow(g, p, p.pop * (0.16 + 0.1 * p.trait.bold));
   // 3. bâtir
@@ -103,7 +108,7 @@ function think(g, p) {
   // 4. diplomatie
   if (g.rnd() < 0.1 && ns.length) {
     const [q] = ns[(g.rnd() * ns.length) | 0];
-    if (!g.allied(p.id, q.id)) {
+    if (!g.allied(p.id, q.id) && !(heat && g.zeal(p.id, q.id))) {
       if (q.kind !== 'human' && !p.suz && g.vassalAnswer(p.id, q.id)[0] && g.rnd() < 0.5) g.subdue(p, q);
       else if (q.kind !== 'minor' && g.r(p.id, q.id) > -35 && g.power(q) > my * 0.85 && p.trait.loyal > 0.3 && !g.attacks.some(a => a.from === p.id && a.to === q.id)) g.offerPact(p.id, q.id);
     }
@@ -112,20 +117,30 @@ function think(g, p) {
   // une grande puissance au complet n'attend pas : elle force la décision, sur terre ou sur mer
   // au complet, ou les années passant, chacun ose davantage : une guerre vaut mieux qu'une armée qui dort
   const nerve = (1 - 0.42 * Math.max(0, Math.min(1, (fill - 0.72) / 0.2))) * (1 - 0.3 * Math.max(0, Math.min(1, (g.tick * g.pace - 12000) / 18000)));
-  const share = g.landTotal * 0.24, big = fill > 0.85 && g.realm(p.id) > g.landTotal * 0.15;
-  if (fill > (winter ? 0.72 : 0.5) && out < my * 0.22) {
-    let best = null, bs = 0; const host = g.host(p.id);
-    for (const [q, l] of ns) {
-      if (g.allied(p.id, q.id) || g.truce(p.id, q.id) || g.leash(p.id, q.id)) continue; const pw = g.bulwark(q.id, p.id) + 1, ratio = host / pw, /* tout un domaine contre un autre */ need = D.bold / p.trait.bold * (q.kind === 'minor' ? 0.62 : 1) * (free > 90 && q.kind !== 'minor' ? 1.5 : 1) * Math.min(nerve, big ? 0.55 : 1);
-      const leader = g.realm(q.id) > share; if (ratio < (leader ? need * 0.55 : need)) continue;
-      let s = Math.min(4, ratio) * (0.6 + Math.min(1, l / 140)) - g.r(p.id, q.id) / 60; if (leader) s += 2; if (q.kind === 'human') s *= D.human; if (g.hostile(p.id, q.id)) s *= 1.35;
+  const share = g.landTotal * 0.24, las = g.wane('chef') /* avec les années, on s'acharne moins sur le plus grand */, big = fill > 0.85 && g.realm(p.id) > g.landTotal * 0.15;
+  // il règne : il garde plus d'hommes chez lui, et avec un peu d'avance il ne cherche plus de guerre
+  const lone = W && W.id === p.id, calm = lone && g.realm(p.id) > g.landTotal * (g.bar() + 0.03);
+  if (!calm && fill > (winter ? 0.72 : lone ? 0.62 : 0.5) - (lack ? (W ? 0.5 : 0.2) * heat : 0) && out < my * (0.22 + (lack ? 0.4 * heat : 0))) {
+    let best = null, bs = 0, par = p.id; const host = g.host(p.id);
+    for (const [q, l, v] of loin && loin.length ? loin : ns) {
+      if (g.allied(p.id, q.id) || g.truce(p.id, q.id) || g.leash(p.id, q.id) || heat && W && g.leagued(p.id, q.id)) continue; const pw = g.bulwark(q.id, p.id) + 1, h = lack ? g.zeal(p.id, q.id) : 0, ratio = (host + h * (W ? 1 : 0.6) * (h && Math.max(0, G.men - host))) / pw, /* tout un domaine contre un autre */ need = D.bold / p.trait.bold * (q.kind === 'minor' ? 0.62 : 1) * (free > 90 && q.kind !== 'minor' ? 1.5 : 1) * Math.min(nerve, big ? 0.55 : 1);
+      const leader = h || g.realm(q.id) > share && !g.spared(q.id), dur = leader ? 0.55 + 0.45 * las : 1; if (ratio < need * (dur - (dur - 0.25) * h)) continue;
+      let s = Math.min(4, ratio) * (0.6 + Math.min(1, l / 140)) - g.r(p.id, q.id) / 60; if (leader) s += 2 * (1 - las) + 4 * h; if (q.kind === 'human') s *= Math.max(D.human, h); if (heat && g.leagued(p.id, q.id)) s *= 1 - 0.6 * heat; if (g.hostile(p.id, q.id)) s *= 1.35;
       for (const b of g.blds) if (b && b.owner === q.id && b.type === 'ville') s += 0.08 + b.pop / 60000;
-      if (s > bs) { bs = s; best = q; }
+      if (s > bs) { bs = s; best = q; par = v || p.id; }
     }
-    if (best) { const send = p.pop * Math.min(0.55, 0.26 + 0.12 * p.trait.bold + (best.kind === 'minor' ? 0 : 0.08)); return void strike(g, p, best.id, send); }
+    if (best) { const send = p.pop * Math.min(0.55, 0.26 + 0.12 * p.trait.bold + (best.kind === 'minor' ? 0 : 0.08)); return void (par === p.id ? strike(g, p, best.id, send) : g.attack(p.id, best.id, enough(g, p, best.id, send), null, par)); }
   }
-  // 6. prendre la mer quand la terre ne suffit plus
-  if (fill > 0.62 && g.tick > R.truce * 0.6 && g.rnd() < (big ? 0.3 : 0.03 + p.trait.sea * 0.06) && !g.ships.some(s => s.from === p.id) && (p.gold > R.fleetGold * 2 || g.hasPort(p.id))) {
+  // celui qui règne est trop loin : passer par la terre d'un roi ligué qui le touche (elle garde ce qui est pris), sinon par la mer
+  if (lack && W && fill > 0.4 && out < my * 0.4 && !ns.some(([q]) => g.lord(q.id) === G.id)) {
+    let b = null; for (const k of G.ids) if (k !== p.id && g.allied(p.id, k)) for (const q of g.players) if (q && q.alive && g.lord(q.id) === G.id && !g.allied(p.id, q.id) && !g.allied(k, q.id) && g.borders(k, q.id) > (b ? b[2] : 8)) b = [k, q.id, g.borders(k, q.id)];
+    if (b && g.attack(p.id, b[1], p.pop * 0.45, null, b[0])) return;
+  }
+  // 6. prendre la mer quand la terre ne suffit plus, ou pour frapper celui qui règne quand on n'a pas de frontière avec lui
+  if (lack && W && g.tick > (p.seaT || 0) && fill > 0.4 && !ns.some(([q]) => g.lord(q.id) === G.id) && (p.gold > R.fleetGold || g.hasPort(p.id))) {
+    p.seaT = g.tick + 900 / g.pace; const T = g.blds.filter(b => b && b.type === 'ville' && b.bld.port && g.lord(b.owner) === G.id), b = T[(g.rnd() * T.length) | 0], r = b && g.fleetRoute(p.id, b.x | 0, b.y | 0); if (r && g.lord(r.to) === G.id && !g.fleet(p.id, 0, 0, p.pop * 0.35, r)) return;
+  }
+  if (!calm && fill > 0.62 && g.tick > R.truce * 0.6 && g.rnd() < (big ? 0.3 : 0.03 + p.trait.sea * 0.06) && !g.ships.some(s => s.from === p.id) && (p.gold > R.fleetGold * 2 || g.hasPort(p.id))) {
     const T = big ? g.blds.filter(b => b && b.owner === p.id) : [];
     for (let k = 0; k < (big ? 10 : 5); k++) {
       const o0 = T.length ? T[(g.rnd() * T.length) | 0] : { x: p.cx, y: p.cy }, a = g.rnd() * 6.283, d = 60 + g.rnd() * 260, x = Math.round(o0.x + Math.cos(a) * d), y = Math.round(o0.y + Math.sin(a) * d); if (x < 3 || y < 3 || x > g.w - 4 || y > g.h - 4) continue;

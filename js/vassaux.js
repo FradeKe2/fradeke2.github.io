@@ -18,7 +18,9 @@ Object.assign(R, { maxVassals: 5,
   patience: 300, sulk: -6 });                            // un vassal attaqué attend trente secondes, puis en veut à son maître
 
 /* ---------- Le domaine ---------- */
-P.lord = function (id) { return this.players[id].suz || id; };
+P.lord = function (id) { return id && this.players[id].suz || id; }; // 0, une terre libre, n'a pas de seigneur
+/* Par où ce royaume peut en attaquer un autre : sa propre frontière, sinon la terre d'un vassal qui n'est pas en paix avec lui (ce qu'on y prend revient au vassal). 0 : aucun chemin par la terre. */
+P.via = function (id, foe) { if (this.reach(id, foe)) return id; let b = 0, l = 0; if (foe) for (const v of this.vassals(id)) { const n = this.borders(v.id, foe); if (n > l && !this.allied(v.id, foe)) { l = n; b = v.id; } } return b; };
 P.vassals = function (s) { return this.players.filter(p => p && p.alive && p.suz === s); };
 /* Qui décide de la paix pour lui : une marche suit son suzerain, un tributaire décide seul */
 P.dip = function (id) { const p = this.players[id]; return p.suz && p.lien === 'marche' ? p.suz : id; };
@@ -38,7 +40,7 @@ P.sweep = function () { const ps = this.players; this.attacks = this.attacks.fil
 
 /* ---------- L'hommage ---------- */
 P.vassalAnswer = function (from, to, lien = 'tribut') {
-  const A = this.players[from], B = this.players[to], q = this.power(A) / Math.max(1, this.power(B)), need = B.kind === 'minor' ? 2.5 : 4;
+  const A = this.players[from], B = this.players[to], q = this.power(A) / Math.max(1, this.power(B)), need = B.kind === 'minor' ? 2.5 : 4 + Math.round(this.zeal(to, from) * 8) / 2;
   if (B.kind === 'human') return [false, ''];
   if (B.suz) return [false, B.suz === from ? 'Nous vous servons déjà.' : 'Nous servons déjà ' + this.players[B.suz].name + '.'];
   if (A.suz) return [false, 'Un vassal ne peut exiger l’hommage.'];
@@ -81,7 +83,7 @@ P.free = function (s, v) { if (this.players[v].suz !== s) return; this.unbind(v)
 /* L'indépendance se paie d'une guerre. Une marche qui se retourne frappe aussitôt, et entraîne les autres mécontents. */
 P.secede = function (v) {
   const V = this.players[v], s = V.suz, N = this.N, l = V.lien; if (!s) return 'Vous ne servez personne.'; this.unbind(v); this.unpact(v, s);
-  this.quarrel(v, s); this.arm(v, s); this.mood(s, v, -60); this.mood(v, s, -20); this.ev('revolte', { a: v, b: s, lien: l }); this.sweep(); if (l !== 'marche') return null;
+  this.quarrel(v, s); this.arm(v, s); this.mood(s, v, -60); this.mood(v, s, -20); this.ev('revolte', { a: v, b: s, lien: l }); if (this.reign && this.reign.id === s) this.reign.rebel = v; this.sweep(); if (l !== 'marche') return null;
   for (const q of this.vassals(s)) if (q.kind !== 'human' && this.r(q.id, s) < -35 && this.rnd() < 0.6) this.secede(q.id);
   if (V.kind !== 'human') { V.think = Math.max(V.think, this.tick + 30); this.attack(v, s, V.pop * 0.5); } return null;
 };
@@ -210,8 +212,10 @@ P.refuse = function (m) { const M = this.players[m]; if (!M.ask) return; M.ask =
 /* ---------- Tribut, humeur, révolte ---------- */
 /* Tous les dix tours : ce que chaque vassal verse à son suzerain */
 P.tributes = function () { const ps = this.players; for (const p of ps) if (p && p.alive && p.suz) { const t = p.gross * R.liens[p.lien].tribute; p.trib -= t; ps[p.suz].trib += t; } };
-/* Danger de révolte, de 0 à 1 : il faut un vassal mécontent et un maître affaibli. Un maître plus faible que lui n'est plus un maître. */
-P.unrest = function (v) {
+/* Danger de révolte, de 0 à 1 : il faut un vassal mécontent et un maître affaibli, ou une ligue contre ce maître (tempt, dans victoire.js) */
+P.unrest = function (v) { return Math.max(this.waver(v), this.tempt(v)); };
+/* Un maître plus faible que lui n'est plus un maître. */
+P.waver = function (v) {
   const V = this.players[v], S = this.players[V.suz]; if (!V.suz) return 0; const L = R.liens[V.lien]; let n = this.power(S); for (const q of this.vassals(S.id)) if (q.id !== v && q.lien === 'marche') n += this.service(q.id).due;
   const q = n / Math.max(1, this.power(V)), lim = this.r(v, S.id) > 25 ? 0.8 : 1.05; if (q < lim || S.cells < V.cells * 0.8) return 1; return Math.max(0, Math.min(1, (-20 - this.r(v, S.id)) / 50)) * Math.max(0, Math.min(1, (L.hold - q) / (L.hold - 1.05)));
 };
@@ -219,7 +223,7 @@ P.unrest = function (v) {
 P.bonds = function () {
   for (const p of this.players) if (p && p.alive && p.suz) { if (!this.players[p.suz].alive) { this.unbind(p.id); continue; } this.mood(p.id, p.suz, R.liens[p.lien].drift); if (p.kind === 'human') continue;
     // on ne trahit pas un maître qui se bat pour vous ; et il faut le voir faible un moment, pas le temps d'une bataille
-    let aid = false; for (const c in p.calls || {}) if (this.tick - p.calls[c].help < 600) aid = true; const u = aid ? 0 : this.unrest(p.id); p.doubt = u >= 1 ? (p.doubt || 0) + 1 : 0; if (p.doubt > 2 || u < 1 && this.rnd() < u * 0.35) this.secede(p.id); }
+    let aid = false; for (const c in p.calls || {}) if (this.tick - p.calls[c].help < 600) aid = true; const u = aid ? 0 : this.waver(p.id); p.doubt = u >= 1 ? (p.doubt || 0) + 1 : 0; if (p.doubt > 2 || u < 1 && this.rnd() < Math.max(u * 0.35, aid ? 0 : this.tempt(p.id) * R.ligue.rebel * this.pace)) this.secede(p.id); }
 };
 
 /* ---------- Le souverain ordinateur et son domaine ---------- */
@@ -230,18 +234,18 @@ P.choice = function (p, q) {
 };
 /* Demander l'hommage, sous le lien voulu ou à défaut l'autre */
 P.subdue = function (p, q) { const l = this.choice(p, q); for (const k of [l, l === 'marche' ? 'tribut' : 'marche']) if (this.vassalAnswer(p.id, q.id, k)[0]) return this.demandVassal(p.id, q.id, k)[0]; return false; };
-/* Soigner ses vassaux : apaiser, lever l'aide, changer un lien, annexer */
-P.steward = function (p) {
-  const L = this.vassals(p.id); if (!L.length) return; const V = L[(this.rnd() * L.length) | 0], v = V.id, u = V.kind === 'human' ? 0 : this.unrest(v);
+/* Soigner ses vassaux : apaiser, lever l'aide, changer un lien, annexer. pent : enfermé par ses vassaux, il annexe même un royaume, si son trésor le permet */
+P.steward = function (p, pent) {
+  const L = this.vassals(p.id); if (!L.length) return; let V = L[(this.rnd() * L.length) | 0]; if (this.reign && this.reign.id === p.id) for (const q of L) if (q.kind !== 'human' && this.unrest(q.id) > this.unrest(V.id)) V = q; /* il règne : d'abord le plus tenté de partir */ const v = V.id, u = V.kind === 'human' ? 0 : this.unrest(v);
   if (u > 0.1 && p.gold > 500) return void this.gift(p.id, v, 150);
   if (V.lien === 'tribut' && p.gold < 350 && this.r(v, p.id) > -30 && u < 0.05 && this.levyInfo(p.id, v).gold > 120) return void this.levy(p.id, v);
-  const o = this.annexInfo(p.id, v); if (V.kind === 'minor' && !o.why && p.gold > o.cost * 2.5) return void this.annex(p.id, v);
+  const o = this.annexInfo(p.id, v); if ((V.kind === 'minor' || pent) && !o.why && p.gold > o.cost * (V.kind === 'minor' ? 2.5 : 1.5)) return void this.annex(p.id, v);
   const l = this.choice(p, V); if (l === 'marche' && V.lien !== l && V.kind !== 'human') this.setLien(p.id, v, l);
 };
 /* Un roi aux abois cherche un protecteur, ou plie devant son vainqueur */
 P.plead = function (p, foes) {
   let men = 0; for (const f of foes) men += f.troops; if (p.suz || p.kind !== 'kingdom' || men < p.pop * 1.1 || p.cells > (p.peak || 0) * 0.75 || this.rnd() > 0.03 + 0.06 * p.trait.loyal) return false; let b = null, bs = -1e9;
-  for (let k = 1; k < this.N; k++) { const q = this.players[k]; if (k === p.id || !q.alive || q.kind === 'minor' || !this.borders(p.id, k) || !this.homageAnswer(p.id, k)[0]) continue; const s = this.r(p.id, k) + 20 * Math.min(3, this.power(q) / Math.max(1, this.power(p))) + (foes.some(f => f.from === k) ? 15 : 0); if (s > bs) { bs = s; b = q; } }
+  for (let k = 1; k < this.N; k++) { const q = this.players[k]; if (k === p.id || !q.alive || q.kind === 'minor' || !this.borders(p.id, k) || this.zeal(p.id, k) > 0.3 || !this.homageAnswer(p.id, k)[0]) continue; const s = this.r(p.id, k) + 20 * Math.min(3, this.power(q) / Math.max(1, this.power(p))) + (foes.some(f => f.from === k) ? 15 : 0); if (s > bs) { bs = s; b = q; } }
   return !!b && this.offerHomage(p.id, b.id, this.r(p.id, b.id) > -10 ? 'marche' : 'tribut')[0];
 };
 })(typeof self !== 'undefined' ? self : globalThis);

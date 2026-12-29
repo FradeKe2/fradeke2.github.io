@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Almendra:ital,wght@0,400;0,700;1,400&family=Almendra+SC&family=Metamorphous&family=Pirata+One&family=UnifrakturCook:wght@700&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caudex:wght@400;700&family=MedievalSharp&text=0123456789&display=swap">
-<link rel="stylesheet" href="css/style.css?v=12">
+<link rel="stylesheet" href="css/style.css?v=13">
 </head>
 <body class="in-menu">
 <canvas id="map"></canvas><canvas id="over"></canvas><div id="ombre"></div>
@@ -37,7 +37,8 @@
 </div></main>
 
 <div id="hud" hidden>
-  <section id="realm"><div class="cadre cuir"><button id="lbT" aria-expanded="true" aria-controls="lb"><span id="rEcu"></span><span class="t"><b id="rName"></b><small id="rRank"></small></span><i class="plier"></i></button><div class="but"><small>Vers la victoire</small><span class="jauge or"><i id="goalB"></i></span></div><ol id="lb"></ol></div></section>
+  <section id="realm"><div class="cadre cuir"><button id="lbT" aria-expanded="true" aria-controls="lb"><span id="rEcu"></span><span class="t"><b id="rName"></b><small id="rRank"></small></span><i class="plier"></i></button><button id="goal" class="but" title="Comment gagner"><small><span id="goalT">Vers la victoire</span><em id="goalN"></em></small><span class="jauge or"><i id="goalB"></i></span></button><ol id="lb"></ol></div></section>
+  <section id="regne" aria-label="Fin de partie" hidden></section>
   <section id="wars"></section>
   <section id="clock" class="plaque"><div class="saison"><i id="sRing"></i><span id="sIcon"></span></div><div class="date"><b id="sName"></b><small id="sTip"></small></div>
     <div id="ctl"><button data-sp="0" title="Pause (espace)" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button><button data-sp="1" title="Vitesse 1" aria-label="Vitesse 1"><svg viewBox="0 0 24 24"><path d="M7 4l12 8-12 8z"/></svg></button><button data-sp="2" title="Vitesse 2" aria-label="Vitesse 2"><svg viewBox="0 0 24 24"><path d="M3 5l9 7-9 7zM12 5l9 7-9 7z"/></svg></button><button data-sp="4" title="Vitesse 4" aria-label="Vitesse 4"><svg viewBox="0 0 24 24"><path d="M1 6l8 6-8 6zM8 6l8 6-8 6zM15 6l8 6-8 6z"/></svg></button><button id="menuB" aria-label="Menu" title="Menu (Échap)"><svg viewBox="0 0 24 24"><path d="M3 5h18v3H3zM3 11h18v3H3zM3 17h18v3H3z"/></svg></button></div></section>
@@ -51,6 +52,7 @@
       <div class="ligne arme" title="Part des hommes de la campagne envoyée à chaque attaque"><span class="ico" data-i="epees"></span><div class="jauge ost"><i id="shB"></i><input id="share" type="range" min="5" max="100" step="5" aria-label="Part des hommes de la campagne envoyée au combat"></div><span class="env"><b id="sh"></b><em id="shP"></em></span></div>
     </div></div>
     <div id="builds"></div>
+    <button id="trade" class="plaque" title="Le commerce de votre royaume (M)" aria-pressed="false"><span class="ico" data-i="echange"></span><span><b>Commerce</b><em id="tradeR"></em></span></button>
   </section>
   <section id="place" class="cadre cuir" hidden><div><b>Où planter votre bannière ?</b><p id="placeT">Touchez une terre sur la carte. Vous pourrez changer d’avis avant de commencer.</p></div><button id="go" class="btn rouge grand" disabled>Commencer</button></section>
 </div>
@@ -58,22 +60,24 @@
 <div id="modal" hidden><div class="fenetre"><i class="faite"></i><div class="cadre velin" role="dialog" aria-modal="true" tabindex="-1"></div></div></div>
 <div id="boot"><p>On déroule la carte…</p></div>
 
-<script src="maps/index.js?v=12"></script>
-<script src="js/sim.js?v=12"></script>
-<script src="js/towns.js?v=12"></script>
-<script src="js/cultures.js?v=12"></script>
-<script src="js/guerre.js?v=12"></script>
-<script src="js/vassaux.js?v=12"></script>
-<script src="js/ai.js?v=12"></script>
-<script src="js/icones.js?v=12"></script>
-<script src="js/blason.js?v=12"></script>
-<script src="js/pixel.js?v=12"></script>
-<script src="js/styles.js?v=12"></script>
-<script src="js/feu.js?v=12"></script>
-<script src="js/village.js?v=12"></script>
-<script src="js/armee.js?v=12"></script>
-<script src="js/render.js?v=12"></script>
-<script src="js/audio.js?v=12"></script>
-<script src="js/ui.js?v=12"></script>
+<script src="maps/index.js?v=13"></script>
+<script src="js/sim.js?v=13"></script>
+<script src="js/towns.js?v=13"></script>
+<script src="js/cultures.js?v=13"></script>
+<script src="js/guerre.js?v=13"></script>
+<script src="js/vassaux.js?v=13"></script>
+<script src="js/victoire.js?v=13"></script>
+<script src="js/commerce.js?v=13"></script>
+<script src="js/ai.js?v=13"></script>
+<script src="js/icones.js?v=13"></script>
+<script src="js/blason.js?v=13"></script>
+<script src="js/pixel.js?v=13"></script>
+<script src="js/styles.js?v=13"></script>
+<script src="js/feu.js?v=13"></script>
+<script src="js/village.js?v=13"></script>
+<script src="js/armee.js?v=13"></script>
+<script src="js/render.js?v=13"></script>
+<script src="js/audio.js?v=13"></script>
+<script src="js/ui.js?v=13"></script>
 </body>
 </html>
