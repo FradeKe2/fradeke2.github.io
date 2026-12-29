@@ -3,82 +3,14 @@
 <head>
 <meta charset="utf-8">
 <title>Féodalis</title>
-<meta name="claude:search" content="Féodalis est un jeu de stratégie médiéval en temps réel, en français, sur de vraies cartes d'Europe, du Maghreb et du Levant. On fonde des villes que l'on voit grandir maison par maison grâce au commerce et aux habitants, on y bâtit ferme, marché, camp, port, église et murailles, on conquiert des cités, on négocie pactes et vassaux face à des royaumes dirigés par l'ordinateur. Blasons, musique médiévale et bruitages réels. Genre : jeu de conquête de territoire, grande stratégie, solo.">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="Jeu de conquête médiéval gratuit : fondez un royaume, faites grandir vos villes, soumettez vos voisins.">
-<meta name="theme-color" content="#2a1810">
-<link rel="icon" type="image/png" href="img/icone-64.png"><link rel="apple-touch-icon" href="img/icone-180.png">
-<meta property="og:type" content="website"><meta property="og:title" content="Féodalis"><meta property="og:url" content="https://fradeke2.github.io/">
-<meta property="og:description" content="Fondez un royaume, faites grandir vos villes, soumettez vos voisins."><meta property="og:image" content="https://fradeke2.github.io/img/apercu.jpg"><meta property="og:locale" content="fr_FR"><meta name="twitter:card" content="summary_large_image">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Almendra:ital,wght@0,400;0,700;1,400&family=Almendra+SC&family=Metamorphous&family=Pirata+One&family=UnifrakturCook:wght@700&display=swap">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caudex:wght@400;700&family=MedievalSharp&text=0123456789&display=swap">
-<link rel="stylesheet" href="css/style.css?v=15">
+<meta property="og:type" content="website"><meta property="og:title" content="Féodalis"><link rel="canonical" href="https://fradeke2.github.io/feodalis/"><meta property="og:url" content="https://fradeke2.github.io/feodalis/">
+<meta property="og:description" content="Fondez un royaume, faites grandir vos villes, soumettez vos voisins."><meta property="og:image" content="https://fradeke2.github.io/feodalis/img/apercu.jpg"><meta property="og:locale" content="fr_FR"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="/feodalis/img/icone-64.png">
+<script>location.replace('/feodalis/' + location.search + location.hash);</script>
+<meta http-equiv="refresh" content="1;url=/feodalis/">
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#1c100a;color:#f1e0b8;font:20px/1.4 Georgia,serif;text-align:center}a{color:#e2bd70}</style>
 </head>
-<body class="in-menu">
-<canvas id="map"></canvas><canvas id="over"></canvas><div id="ombre"></div>
-
-<main id="menu" class="cadre cuir"><div class="defile">
-  <h1>Féodalis</h1>
-  <p class="lead">Fondez un royaume, faites grandir vos villes, soumettez vos voisins.</p>
-  <button id="resume" class="btn vert large" hidden></button>
-  <div id="armes"><div id="grandEcu"></div><div>
-    <label class="f" for="name">Votre royaume</label>
-    <div class="row nom"><input id="name" maxlength="16" autocomplete="off" spellcheck="false"><button id="dice" class="btn" title="Un autre nom">Autre nom</button></div>
-    <div class="f">Couleur</div><div id="dyes" role="group" aria-label="Couleur du royaume"></div>
-  </div></div>
-  <div class="f">Emblème</div><div id="charges" role="group" aria-label="Emblème du blason"></div>
-  <div class="f">Carte</div><div id="maps"></div>
-  <div class="f">Difficulté</div><div id="diff" role="group" aria-label="Difficulté"></div>
-  <div class="f">Durée de la partie</div><div id="pace" role="group" aria-label="Durée de la partie"></div>
-  <label class="f" for="minors">Petits seigneurs <b id="minorsN"></b></label><input id="minors" type="range" min="0" max="140" step="10">
-  <button id="play" class="btn rouge large grand">Choisir mon emplacement</button>
-  <div class="row links"><button id="howto" class="link">Comment jouer</button><button id="credits" class="link">Crédits</button><button id="sonM" class="link">Son</button></div>
-</div></main>
-
-<div id="hud" hidden>
-  <section id="realm"><div class="cadre cuir"><button id="lbT" aria-expanded="true" aria-controls="lb"><span id="rEcu"></span><span class="t"><b id="rName"></b><small id="rRank"></small></span><i class="plier"></i></button><button id="goal" class="but" title="Comment gagner"><small><span id="goalT">Vers la victoire</span><em id="goalN"></em></small><span class="jauge or"><i id="goalB"></i></span></button><ol id="lb"></ol></div></section>
-  <section id="regne" aria-label="Fin de partie" hidden></section>
-  <section id="wars"></section>
-  <div id="alertes"></div>
-  <section id="clock" class="plaque"><div class="saison"><i id="sRing"></i><span id="sIcon"></span></div><div class="date"><b id="sName"></b><small id="sTip"></small></div>
-    <div id="ctl"><button data-sp="0" title="Pause (espace)" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button><button data-sp="1" title="Vitesse 1" aria-label="Vitesse 1"><svg viewBox="0 0 24 24"><path d="M7 4l12 8-12 8z"/></svg></button><button data-sp="2" title="Vitesse 2" aria-label="Vitesse 2"><svg viewBox="0 0 24 24"><path d="M3 5l9 7-9 7zM12 5l9 7-9 7z"/></svg></button><button data-sp="4" title="Vitesse 4" aria-label="Vitesse 4"><svg viewBox="0 0 24 24"><path d="M1 6l8 6-8 6zM8 6l8 6-8 6zM15 6l8 6-8 6z"/></svg></button><button id="menuB" aria-label="Menu" title="Menu (Échap)"><svg viewBox="0 0 24 24"><path d="M3 5h18v3H3zM3 11h18v3H3zM3 17h18v3H3z"/></svg></button></div></section>
-  <section id="advice" class="cadre velin" hidden><p></p><button class="link" id="advX">Passer les conseils</button></section>
-  <div id="log" aria-live="polite"></div>
-  <section id="panel" class="cadre cuir" hidden></section>
-  <section id="dock"><div class="cadre cuir">
-    <div class="stat gold"><span class="ico" data-i="or"></span><div><b id="gold"></b><em id="goldR"></em></div></div>
-    <div class="jauges">
-      <div class="ligne gens"><span class="ico" data-i="gens"></span><button id="folk" class="jauge pop" title="Tous les habitants du royaume : villes, campagne et armées. La campagne croît le plus vite dans la zone claire. Cliquez pour le détail."><i id="popV" class="v"></i><i id="popB"></i><i id="popA" class="a"></i><u id="popZ"></u><b><span id="pop"></span><span class="mot"> habitants</span></b><em id="popR"></em></button><p id="foyers"></p></div>
-      <div class="ligne arme" title="Part des hommes de la campagne envoyée à chaque attaque"><span class="ico" data-i="epees"></span><div class="jauge ost"><i id="shB"></i><input id="share" type="range" min="5" max="100" step="5" aria-label="Part des hommes de la campagne envoyée au combat"></div><span class="env"><b id="sh"></b><em id="shP"></em></span></div>
-    </div></div>
-    <div id="builds"></div>
-    <button id="trade" class="plaque" title="Le commerce de votre royaume (M)" aria-pressed="false"><span class="ico" data-i="echange"></span><span><b>Commerce</b><em id="tradeR"></em></span></button>
-  </section>
-  <section id="place" class="cadre cuir" hidden><div><b>Où planter votre bannière ?</b><p id="placeT">Touchez une terre sur la carte. Vous pourrez changer d’avis avant de commencer.</p></div><button id="go" class="btn rouge grand" disabled>Commencer</button></section>
-</div>
-<div id="tip" class="plaque" hidden></div>
-<div id="modal" hidden><div class="fenetre"><i class="faite"></i><div class="cadre velin" role="dialog" aria-modal="true" tabindex="-1"></div></div></div>
-<div id="boot"><p>On déroule la carte…</p></div>
-
-<script src="maps/index.js?v=15"></script>
-<script src="js/sim.js?v=15"></script>
-<script src="js/towns.js?v=15"></script>
-<script src="js/cultures.js?v=15"></script>
-<script src="js/guerre.js?v=15"></script>
-<script src="js/vassaux.js?v=15"></script>
-<script src="js/victoire.js?v=15"></script>
-<script src="js/commerce.js?v=15"></script>
-<script src="js/ai.js?v=15"></script>
-<script src="js/icones.js?v=15"></script>
-<script src="js/blason.js?v=15"></script>
-<script src="js/pixel.js?v=15"></script>
-<script src="js/styles.js?v=15"></script>
-<script src="js/feu.js?v=15"></script>
-<script src="js/village.js?v=15"></script>
-<script src="js/armee.js?v=15"></script>
-<script src="js/render.js?v=15"></script>
-<script src="js/audio.js?v=15"></script><script src="js/alertes.js?v=15"></script>
-<script src="js/ui.js?v=15"></script>
-</body>
+<body><p>Féodalis se joue désormais ici :<br><a href="/feodalis/">fradeke2.github.io/feodalis</a></p></body>
 </html>
