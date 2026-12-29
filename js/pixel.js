@@ -98,6 +98,7 @@ function awning(P, x, y, w, c) { const A = ramp(c), B = ramp([244, 234, 208]); f
 
 /* Une maison. o : largeur, étages, sens, matériaux, genre (o.g). Renvoie un sprite dont l'origine est au milieu du seuil */
 function house(o) {
+  if (o.st && o.st.corps) { const P = new Pix(o.w + 18, 34, (o.w >> 1) + 8, 29); o.st.corps(P, -(o.w >> 1), 0, o.w, 1, { sn: o.snow, s: o.s }); return P.ink(); }
   const w = o.w, h = o.h, P = new Pix(w + 18, h + 26, (w >> 1) + 8, h + 21), x = -(w >> 1), WR = ramp(o.wall), RR = ramp(o.roof), top = -h, tex = o.tex || 'crépi', g = o.g || '', CH = ramp([150, 128, 116]), dc = o.door;
   if (g === 'appentis') { const d = o.s % 2 ? 1 : -1, X = d > 0 ? x + w : x - 4; face(P, X, 0, 4, 3, WR, tex === 'bois' ? 'planches' : tex, 2); slope(P, X - (d < 0 ? 1 : 0), -3, 5, 3, RR, { thatch: o.thatch, snow: o.snow }); }
   if (o.flat) { terrace(P, x, 0, w, h, WR, { d: o.dep || 5, top: o.top, awn: o.awn, tex: o.tex }); if (o.dome) { const D = ramp([246, 240, 226]), X = o.s % 2 ? 1 : -2; P.rect(X - 3, top - 3, 7, 2, tone(D, 2)); P.rect(X + 2, top - 3, 2, 2, tone(D, 1)); cupola(P, X, top - 4, 3, D); } }
@@ -130,7 +131,7 @@ function dwelling(h, rich, st, snow, s) {
   let S = homes.get(st); if (!S) homes.set(st, S = new Map()); const k = ((((((w * 2 + (h.o ? 1 : 0)) * 4 + ci) * 4 + ri) * 8 + a) * 24 + s) * 8) + (flat ? 4 : 0) + (rich ? 2 : 0) + (poor ? 1 : 0) + (snow ? 0.5 : 0); let P = S.get(k); if (P) return P;
   const wall = poor ? mix(st.walls[ci], [170, 130, 92], flat ? 0.26 : 0.42).map(Math.round) : st.walls[ci], side = !flat && h.o, awn = AWN[s % 5];
   const g = flat ? (rich && s % 4 === 1 ? 'auvent' : '') : rich ? (s % 6 === 1 ? 'auvent' : s % 6 === 3 && !side ? 'lucarne' : s % 6 === 4 ? 'enseigne' : s % 6 === 5 && st.lod ? 'pierre' : '') : s % 4 === 1 && w < 9 ? 'appentis' : '';
-  P = house({ w: flat ? w + 2 : w, h: flat ? (rich ? 7 + (s % 5 === 0 ? 1 : 0) : 5) : rich ? 7 + (s % 3 ? 1 : 0) : 5, side, rh: rich ? 6 : a & 2 ? 6 : 5, hip: !side && s % 5 === 2 ? 3 : 0, dep: flat ? 6 : a & 1 || a & 2 ? 5 : 4, k: w > 9 ? 0.85 : 1, wall, roof: R[ri], tex: st.byz && !poor && s % 3 === 0 ? 'bandes' : st.tex, thatch: poor && st.lod, snow, flat, dome: flat && (a & 4), top: h.a < (st.dome || 0) ? 0 : s % 6, chim: !poor && !st.isl, g, awn, door: poor ? undefined : st.doors[s % 4], s });
+  P = st.maison ? st.maison({ w, side: h.o, rich, poor, sn: snow, s, a, ci, ri }) : house({ w: flat ? w + 2 : w, h: flat ? (rich ? 7 + (s % 5 === 0 ? 1 : 0) : 5) : rich ? 7 + (s % 3 ? 1 : 0) : 5, side, rh: rich ? 6 : a & 2 ? 6 : 5, hip: !side && s % 5 === 2 ? 3 : 0, dep: flat ? 6 : a & 1 || a & 2 ? 5 : 4, k: w > 9 ? 0.85 : 1, wall, roof: R[ri], tex: st.byz && !poor && s % 3 === 0 ? 'bandes' : st.tex, thatch: poor && st.lod, snow, flat, dome: flat && (a & 4), top: h.a < (st.dome || 0) ? 0 : s % 6, chim: !poor && !st.isl, g, awn, door: poor ? undefined : st.doors[s % 4], s });
   S.set(k, P); return P;
 }
 
@@ -138,6 +139,8 @@ function dwelling(h, rich, st, snow, s) {
 const AWN = [[190, 58, 46], [226, 176, 72], [62, 108, 148], [98, 132, 66], [208, 126, 62]];
 const finish = P => P.ink(), FEU = text(['..O..', '.OY..', 'rOYO.', 'wWbWw'], 2, 3, { O: [255, 146, 44], Y: [255, 226, 120], r: [206, 64, 34] });
 const DALLE = [230, 210, 172], OR = LET.g;
+/* Les étals d'un marché */
+const etals = (P, l) => (l === 3 ? [[-14, 5], [-5, 7], [4, 6], [13, 5]] : [[-9, -2], [0, 0], [9, -3], [-13, 4], [13, 5], [-4, 6]].slice(0, l * 3)).forEach(([u, v], i) => { const y = v, a = ramp(AWN[(i * 2 + l) % 5]), c = ramp([244, 234, 208]); P.rect(u - 3, y - 2, 7, 3, tone(ramp(WOOD), 2)); P.rect(u - 3, y, 7, 1, tone(ramp(WOOD), 0)); [[214, 150, 70], [168, 66, 52], [122, 150, 70]].forEach((q, k) => P.rect(u - 2 + k * 2, y - 3, 1, 1, q)); P.set(u - 3, y - 3, tone(ramp(WOOD), 1)); P.set(u + 3, y - 3, tone(ramp(WOOD), 1)); for (let k = 0; k < 8; k++) for (let r = 0; r < 3; r++) P.set(u - 4 + k + (r === 0 && k === 0 ? 1 : 0), y - 6 + r, tone(k % 4 < 2 ? a : c, r === 0 ? 4 : r === 1 ? 2 : 1)); });
 const BUILD = {
   eglise(l, st, sn) {
     const S = ramp(st.stone), rf = ramp(st.church), W = ramp([246, 238, 222]), D = ramp(DALLE), dark = [92, 62, 52];
@@ -167,7 +170,7 @@ const BUILD = {
   marche(l, st, sn) {
     const P = new Pix(44, 36, 21, 25); if (l === 3 && st.flat === 1) { const M = ramp(st.walls[2]); terrace(P, -13, 0, 26, 7, M, { d: 7 }); for (const x of [-8, 0, 8]) cupola(P, x, -9, 3, x ? ramp(st.church) : M, x ? 0 : 1); for (let i = 0; i < 5; i++) { arch(P, -12 + i * 5, 0, 4, 5, [70, 46, 40]); P.rect(-11 + i * 5, -1, 2, 2, [[214, 150, 70], [150, 64, 52], [110, 140, 70], [226, 196, 120], [120, 90, 150]][i]); } awning(P, -13, -5, 26, AWN[0]); }
     else if (l === 3) { const w = 26, R = ramp(st.roofs[0]); P.rect(-13, -7, w, 7, [70, 46, 38]); for (let i = 0; i < 6; i++) { P.rect(-13 + i * 5, -7, 1, 7, tone(ramp(WOOD), 3)); if (i < 5) P.rect(-11 + i * 5, -2, 2, 2, [[214, 150, 70], [150, 64, 52], [110, 140, 70], [226, 196, 120], [120, 90, 150]][i]); } slope(P, -15, -7, w + 4, 11, R, { hip: 5, snow: sn }); eave(P, -13, -6, w); P.rect(-2, -22, 5, 4, tone(ramp(st.stone), 2)); P.rect(-3, -23, 7, 1, tone(R, 1)); P.rect(-2, -24, 5, 1, tone(R, 4)); P.rect(0, -21, 1, 2, INK); }
-    (l === 3 ? [[-14, 5], [-5, 7], [4, 6], [13, 5]] : [[-9, -2], [0, 0], [9, -3], [-13, 4], [13, 5], [-4, 6]].slice(0, l * 3)).forEach(([u, v], i) => { const y = v, a = ramp(AWN[(i * 2 + l) % 5]), c = ramp([244, 234, 208]); P.rect(u - 3, y - 2, 7, 3, tone(ramp(WOOD), 2)); P.rect(u - 3, y, 7, 1, tone(ramp(WOOD), 0)); [[214, 150, 70], [168, 66, 52], [122, 150, 70]].forEach((q, k) => P.rect(u - 2 + k * 2, y - 3, 1, 1, q)); P.set(u - 3, y - 3, tone(ramp(WOOD), 1)); P.set(u + 3, y - 3, tone(ramp(WOOD), 1)); for (let k = 0; k < 8; k++) for (let r = 0; r < 3; r++) P.set(u - 4 + k + (r === 0 && k === 0 ? 1 : 0), y - 6 + r, tone(k % 4 < 2 ? a : c, r === 0 ? 4 : r === 1 ? 2 : 1)); });
+    etals(P, l);
     if (l === 2) { const S = ramp(st.stone); for (let i = -3; i <= 3; i++) for (let j = -2; j <= 1; j++) if (Math.abs(i) + Math.abs(j) < 5) P.set(i, j - 8, tone(S, Math.abs(i) === 3 || j === 1 ? 1 : j === -2 ? 4 : 3)); P.rect(-2, -9, 5, 2, [96, 150, 186]); P.set(-1, -9, [190, 224, 236]); P.rect(0, -12, 1, 3, tone(S, 3)); } return finish(P);
   },
   guilde(l, st, sn) {
@@ -177,11 +180,12 @@ const BUILD = {
     for (let u = x + 1; u < x + w - 1; u += 3) { arch(P, u, 0, 2, 4, [70, 44, 38]); pane(P, u, -6, 1, 2, [236, 186, 98]); } if (st.isl) awning(P, x, -4, w, red); P.rect(x - 2, -8, 2, 3, LET.g); P.set(x - 1, -9, INK); return finish(P); },
   forge(l, st, sn) { const S = ramp(st.stone), rf = ramp([92, 80, 84]), P = new Pix(42, 34, 19, 30); if (l > 1) { face(P, -14, -1, 8, 5, S, 'pierre'); gable(P, -14, -6, 8, 5, S, rf, { snow: sn }); pane(P, -11, -2, 2, 2); } if (l > 2) { face(P, 7, -1, 8, 6, S, 'pierre'); gable(P, 7, -7, 8, 5, S, rf, { snow: sn }); pane(P, 10, -2, 2, 2); } face(P, -5, 0, 11, 6, S, 'pierre', 3); slope(P, -6, -6, 13, 7, rf, { snow: sn }); eave(P, -5, -5, 11); P.rect(2, -17, 3, 7, tone(S, 1)); P.rect(2, -17, 1, 7, tone(S, 2)); P.rect(1, -18, 5, 1, tone(S, 3)); P.rect(-3, -3, 4, 4, [54, 30, 30]); P.rect(-2, -1, 3, 2, [255, 150, 48]); P.set(-1, -2, [255, 214, 110]); P.set(0, -2, [255, 120, 40]); P.rect(-8, 1, 3, 1, [70, 74, 86]); P.set(-7, 2, [48, 50, 62]); return finish(P); },
   camp(l, st, sn) {
-    const P = new Pix(50, 44, 24, 32), W = ramp(WOOD), S = ramp(st.stone), toile = ramp([232, 218, 182]), sol = ramp(sn ? [198, 186, 172] : st.isl ? [206, 172, 118] : [176, 142, 96]);
+    const P = new Pix(50, 44, 24, 32), W = ramp(WOOD), S = ramp(st.stone), toile = ramp([232, 218, 182]), sol = ramp(sn ? [198, 186, 172] : st.sol ? st.sol[0] : st.isl ? [206, 172, 118] : [176, 142, 96]);
     for (let y = -14; y <= 8; y++) for (let x = -20; x <= 20; x++) { const e = Math.hypot(x / 20, (y + 3) / 10.5) + (hash(x >> 1, y >> 1, 21) - 0.5) * 0.12, n = hash(x, y, 22); if (e < 1) P.set(x, y, tone(sol, n < 0.05 ? 1 : n > 0.95 ? 3 : 2), e > 0.93 ? 200 : 255); }
     const Q = new Pix(50, 44, 24, 32), tente = (u, v, k, c) => { for (let r = 0; r < k; r++) for (let i = -r - 1; i <= r + 1; i++) Q.set(u + i, v - k + 1 + r, tone(r === k - 2 && c ? ramp(c) : toile, i < -r * 0.4 ? 4 : i <= 0 ? 3 : i > r ? 1 : 2)); Q.rect(u, v - (k >> 1), 1, (k >> 1) + 1, [62, 42, 40]); Q.set(u, v - k, LET.w); }, pal = (x0, y0, x1, y1) => { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)); for (let k = 0; k <= n; k++) { const x = Math.round(x0 + (x1 - x0) * k / n), y = Math.round(y0 + (y1 - y0) * k / n); for (let j = 0; j < 4; j++) if (j < 3 || x % 2) Q.set(x, y - j, tone(W, j === 3 ? 4 : x % 2 ? 2 : 1)); } };
     if (l > 1) { pal(-19, -4, -15, -11); pal(-15, -11, 14, -12); pal(14, -12, 18, -6); } else { pal(-17, -7, -12, -11); pal(8, -12, 14, -10); }
-    if (l === 1) { tente(-9, -5, 6, AWN[0]); tente(1, -7, 7); } else if (l === 2) { face(Q, -14, -5, 15, 5, W, 'planches'); slope(Q, -15, -10, 17, 6, ramp([146, 112, 72]), { thatch: 1, snow: sn }); eave(Q, -14, -9, 15); door(Q, -7, -5, 2, 4); tente(7, -5, 7, AWN[0]); }
+    if (l === 1) { tente(-9, -5, 6, AWN[0]); tente(1, -7, 7); } else if (st.corps) { st.corps(Q, l > 2 ? -11 : -14, -5, l > 2 ? 19 : 15, 1, { sn, s: 2, poor: l < 3, camp: 1 }); if (l > 2) Q.put(st.tour ? st.tour(7, 13, sn) : turret(7, 13, S), -16, -3); else tente(7, -5, 7, AWN[0]); }
+    else if (l === 2) { face(Q, -14, -5, 15, 5, W, 'planches'); slope(Q, -15, -10, 17, 6, ramp([146, 112, 72]), { thatch: 1, snow: sn }); eave(Q, -14, -9, 15); door(Q, -7, -5, 2, 4); tente(7, -5, 7, AWN[0]); }
     else { const f = st.flat === 1; if (f) terrace(Q, -13, -5, 21, 7, S, { d: 6 }); else { face(Q, -13, -5, 21, 7, S, 'pierre'); slope(Q, -14, -12, 23, 6, ramp(st.lod ? [96, 100, 116] : st.roofs[0]), { snow: sn }); eave(Q, -13, -11, 21); } for (const u of [-10, -7, 0, 3]) pane(Q, u, -7, 1, 2); door(Q, -4, -5, 3, 5); tower(Q, -16, -3, 7, 14, S, 'cren', null, { round: 1 }); }
     for (const [u, v] of [[13, -5], [16, 1], [12, 6]].slice(0, l)) { Q.rect(u - 2, v - 1, 1, 2, tone(W, 1)); Q.rect(u + 2, v - 1, 1, 2, tone(W, 1)); for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (Math.abs(i) + Math.abs(j) < 4) Q.set(u + i, v - 4 + j, !i && !j ? LET.r : Math.max(Math.abs(i), Math.abs(j)) === 1 ? LET.y : LET.r); }          // cibles de paille
     Q.rect(-17, 1, 5, 1, tone(W, 3)); Q.rect(-17, 1, 1, 3, tone(W, 1)); Q.rect(-13, 1, 1, 3, tone(W, 1)); for (const i of [-16, -14]) { Q.rect(i, -3, 1, 5, tone(W, 2)); Q.set(i, -4, LET.i); }                                                                 // râtelier d'armes
@@ -190,7 +194,7 @@ const BUILD = {
   donjon(l, st, sn) { const S = ramp(mix(st.stone, [192, 186, 176], 0.4)), rf = ramp(st.isl ? st.church : [104, 66, 78]), P = new Pix(34, 48, 16, 44), k = st.isl || st.byz ? 'cren' : 'pyr'; tower(P, -7, -5, 5, 14, S, 'cren'); tower(P, 7, -5, 5, 14, S, 'cren'); tower(P, 0, -4, 9, 22, S, k, rf, { snow: sn }); for (const u of [-2, 2]) arch(P, u, -17, 1, 3, [44, 32, 40]); face(P, -9, 0, 19, 8, S, 'pierre', 6); for (let i = 0; i < 19; i++) { P.set(-9 + i, -8, tone(S, 4)); if (i % 2 === 0) P.set(-9 + i, -9, tone(S, 3)); } tower(P, -9, 1, 5, 11, S, 'cren', null, { round: 1 }); tower(P, 9, 1, 5, 11, S, 'cren', null, { round: 1 }); arch(P, -2, 0, 5, 6); for (let i = -1; i < 2; i += 2) P.rect(i, -4, 1, 4, [96, 70, 56]); return finish(P); },
   grange(l, st, sn) { const P = new Pix(34, 28, 12, 24), B = ramp([156, 78, 56]); face(P, -7, 0, 14, 6, B, 'planches'); slope(P, -8, -6, 16, 8, ramp(st.lod ? [206, 166, 88] : st.flat === 1 ? [212, 178, 112] : st.roofs[0]), { thatch: st.lod || st.flat === 1, snow: sn, hip: 2 }); eave(P, -7, -5, 14); P.rect(-2, -4, 5, 5, [70, 44, 34]); P.line(-2, -4, 2, 0, tone(ramp(WOOD), 3)); P.line(2, -4, -2, 0, tone(ramp(WOOD), 3)); P.rect(-5, -4, 1, 2, INK); P.rect(5, -4, 1, 2, INK); for (const [u, v, r] of [[12, 1, 3], [17, -1, 2]]) for (let j = 0; j <= r * 2; j++) { const hw = Math.min(r, Math.round((r * 2 + 1 - j) * 0.7)); for (let i = -hw; i <= hw; i++) P.set(u + i, v - j, sn && j > r ? tone(ramp(SNOW), i < 1 ? 3 : 1) : tone(ramp([224, 184, 92]), i < -hw / 3 ? 3 : i > hw / 2 ? 1 : (i + j) % 3 === 0 ? 1 : 2)); } return finish(P); },
   moulin(l, st, sn) { const P = new Pix(20, 32, 9, 27), W = ramp(st.walls[2]), S = ramp(st.stone), C = ramp(st.flat === 1 ? st.church : st.lod ? [112, 84, 74] : st.roofs[0]); for (let j = 0; j < 14; j++) { const hw = j < 4 ? 5 : j > 9 ? 3 : 4; for (let i = -hw; i <= hw; i++) P.set(i, -j, tone(j < 3 ? S : W, i < -hw / 2 ? 3 : i > hw / 2 ? 1 : j < 3 && (i + j * 2 + 20) % 4 === 0 ? 1 : 2)); } for (let r = 0; r < 6; r++) { const hw = Math.min(5, r + 1); for (let i = -hw; i <= hw; i++) P.set(i, -19 + r, sn && r < 4 ? tone(ramp(SNOW), i < 1 ? 3 : 1) : tone(C, r === 5 ? 1 : i < -1 ? 4 : i < 2 ? 2 : 1)); } door(P, -1, 0, 3, 4, [104, 64, 42]); pane(P, 1, -7, 1, 2); pane(P, -2, -9, 1, 2); return finish(P); } };
-const works = new Map(); for (const k in BUILD) { const f = BUILD[k]; BUILD[k] = (l, st, sn) => { const q = k + l + (sn ? 1 : 0) + Object.keys(STYLE).find(c => STYLE[c] === st); let P = works.get(q); if (!P) works.set(q, P = f(l, st, sn)); return P; }; }
+const works = new Map(); for (const k in BUILD) { const f = BUILD[k]; BUILD[k] = (l, st, sn) => { const q = k + l + (sn ? 1 : 0) + Object.keys(STYLE).find(c => STYLE[c] === st); let P = works.get(q); if (!P) works.set(q, P = st.art && st.art[k] && st.art[k](l, st, sn) || f(l, st, sn)); return P; }; }
 /* Échafaudage léger à la mesure de l'ouvrage : perches, planchers clairs, échelle, et un treuil pour les grands chantiers */
 const scaffolds = new Map(), scaffold = (hw, h) => { const k = hw * 100 + h; let P = scaffolds.get(k); if (!P) scaffolds.set(k, P = scaffold0(hw, h)); return P; };
 function scaffold0(hw, h) {
@@ -233,7 +237,7 @@ function field(P, f, se, sn, ok, part = 1) {
     else col = tone(R, row === 0 ? 1 : row === 1 ? (n > 0.9 ? 4 : 3) : 2); P.set(X + x, Y + y, col); }
 }
 const LEAF = [[92, 142, 66], [82, 128, 58], [204, 122, 46], [128, 118, 104]];
-const woods = new Map(), tree = (r, se, s, kind = 'rond') => { const k = kind + (r * 100 + se * 10 + s % 5); let P = woods.get(k); if (!P) woods.set(k, P = (kind === 'rond' || kind === 'fruitier' ? tree0 : tree1)(r, se, s % 5, kind)); return P; };
+const woods = new Map(), tree = (r, se, s, kind = 'rond') => { const k = kind + (r * 100 + se * 10 + s % 5); let P = woods.get(k); if (!P) woods.set(k, P = (ARBRES[kind] || (kind === 'rond' || kind === 'fruitier' ? tree0 : tree1))(r, se, s % 5, kind)); return P; }, ARBRES = {};
 function tree1(r, se, s, kind) {
   const P = new Pix(r * 2 + 10, r * 5 + 10, r + 5, r * 5 + 5), T = tone(ramp(WOOD), 1), sn = kind === 'sapin' && se === 3;
   if (kind === 'cypres') { const h = r * 3 + 2, G = ramp([64, 104, 62]); P.rect(0, -1, 1, 2, T); for (let j = 1; j < h; j++) { const e = j / h, hw = Math.round(Math.sin(Math.min(1, e * 1.25 + 0.18) * 3.1416 * 0.94) * (r > 3 ? 2 : 1.4)); for (let i = -hw; i <= hw; i++) P.set(i, -j, tone(G, i < 0 ? 3 : i === hw && hw ? 1 : hash(i, j, s) < 0.3 ? 1 : 2)); } P.set(0, -h, tone(G, 3)); }
@@ -275,17 +279,17 @@ const lighthouse = () => { const P = new Pix(14, 34, 6, 31), W = ramp([240, 230,
 
 /* ---------- Château, trois niveaux ---------- */
 function castle(l, cul, sn, U = 16) {
-  const st = STYLE[cul], S = ramp(mix(st.stone, [172, 168, 160], 0.4)), W = l === 1, P = new Pix(76, 78, 38, 50), m = (l > 2 ? 1.5 : 1.15) * U, n = l > 2 ? 9 : 7, w = [], I = [], G = ramp(sn ? [186, 172, 154] : st.isl ? [198, 168, 114] : [126, 142, 78]);
-  for (let y = -20; y <= 22; y++) for (let x = -32; x <= 32; x++) { const e = Math.hypot(x / (m * 1.22), (y - 1) / (m * 0.88)), k = hash(x, y, 31); if (e < 0.9 + hash(x >> 1, y >> 1, 8) * 0.13) P.set(x, y, tone(W ? G : ramp(sn ? [180, 162, 140] : st.isl ? [206, 172, 118] : [176, 150, 106]), k < 0.05 ? 1 : k > 0.95 ? 3 : 2), 240); }
+  const st = STYLE[cul], S = ramp(mix(st.stone, [172, 168, 160], 0.4)), W = l === 1, P = new Pix(76, 78, 38, 50), m = (l > 2 ? 1.5 : 1.15) * U, n = l > 2 ? 9 : 7, w = [], I = [], G = ramp(sn ? [186, 172, 154] : st.sol ? mix(st.sol[0], [140, 142, 78], 0.3) : st.isl ? [198, 168, 114] : [126, 142, 78]);
+  for (let y = -20; y <= 22; y++) for (let x = -32; x <= 32; x++) { const e = Math.hypot(x / (m * 1.22), (y - 1) / (m * 0.88)), k = hash(x, y, 31); if (e < 0.9 + hash(x >> 1, y >> 1, 8) * 0.13) P.set(x, y, tone(W ? G : ramp(sn ? [180, 162, 140] : st.sol ? st.sol[0] : st.isl ? [206, 172, 118] : [176, 150, 106]), k < 0.05 ? 1 : k > 0.95 ? 3 : 2), 240); }
   for (let i = 0; i < n; i++) { const a = 6.283 * (i + 0.25) / n; w.push([Math.round(Math.cos(a) * m), Math.round(Math.sin(a) * m * 0.68)]); }
   if (W) for (let y = -12; y <= 6; y++) for (let x = -11; x <= 11; x++) { const e = Math.hypot(x / 11, (y + 1) / 7); if (e < 1) P.set(x, y, tone(G, y < -3 && x < 3 ? 3 : x > 5 || y > 3 ? 1 : 2)); }
-  for (let i = 0; i < n; i++) { const a = w[i], d = w[(i + 1) % n]; I.push([(a[1] + d[1]) / 2, () => rampart(P, a, d, W ? 5 : 7, W ? ramp(WOOD) : S, W)]); if (!W) I.push([a[1] + 0.5, () => P.put(turret(5, l > 2 ? 13 : 11, S), a[0], a[1] + 1)]); }
-  I.push([-1, () => { if (W) return P.put(turret(7, 13, ramp([156, 110, 66]), 'pyr', ramp([128, 86, 54]), { snow: sn, tex: 'planches', round: 0 }), 0, -2); const k = st.isl ? 'cren' : 'pyr', C = ramp([84, 92, 116]); P.put(turret(l > 2 ? 11 : 9, l > 2 ? 24 : 18, S, k, C, { snow: sn, round: 0 }), 0, 0); if (l > 2) { P.put(turret(5, 26, S, st.isl ? 'cren' : 'fleche', C, { snow: sn }), -7, 1); for (const [x, y, w, side] of [[14, -1, 10, 0], [-17, 0, 8, 1]]) P.put(house({ w, h: 6, rh: 5, side, wall: st.walls[2], roof: side ? st.church : st.roofs[0], tex: st.lod ? 'bois' : 'pierre', snow: sn, flat: st.flat === 1, s: 3 }), x, y); P.put(prop('puits', sn), 6, 8); } else { P.put(prop('meule', sn), 10, 1); P.put(prop('tonneaux', sn), -10, 2); } }]);
-  I.push([m * 0.68 + 1, () => P.put(gate(W, S), 0, Math.round(m * 0.67))]); I.sort((a, b) => a[0] - b[0]); for (const q of I) q[1](); return P;
+  for (let i = 0; i < n; i++) { const a = w[i], d = w[(i + 1) % n]; I.push([(a[1] + d[1]) / 2, () => (st.mur || rampart)(P, a, d, W ? 5 : 7, W ? ramp(WOOD) : S, W)]); if (!W) I.push([a[1] + 0.5, () => P.put(st.tour ? st.tour(5, l > 2 ? 13 : 11, sn) : turret(5, l > 2 ? 13 : 11, S), a[0], a[1] + 1)]); }
+  I.push([-1, () => { if (st.reduit) return st.reduit(P, l, sn); if (W) return P.put(turret(7, 13, ramp([156, 110, 66]), 'pyr', ramp([128, 86, 54]), { snow: sn, tex: 'planches', round: 0 }), 0, -2); const k = st.isl ? 'cren' : 'pyr', C = ramp([84, 92, 116]); P.put(turret(l > 2 ? 11 : 9, l > 2 ? 24 : 18, S, k, C, { snow: sn, round: 0 }), 0, 0); if (l > 2) { P.put(turret(5, 26, S, st.isl ? 'cren' : 'fleche', C, { snow: sn }), -7, 1); for (const [x, y, w, side] of [[14, -1, 10, 0], [-17, 0, 8, 1]]) P.put(house({ w, h: 6, rh: 5, side, wall: st.walls[2], roof: side ? st.church : st.roofs[0], tex: st.lod ? 'bois' : 'pierre', snow: sn, flat: st.flat === 1, s: 3 }), x, y); P.put(prop('puits', sn), 6, 8); } else { P.put(prop('meule', sn), 10, 1); P.put(prop('tonneaux', sn), -10, 2); } }]);
+  I.push([m * 0.68 + 1, () => P.put(st.porte ? st.porte(Math.min(l, 2), sn) : gate(W, S), 0, Math.round(m * 0.67))]); I.sort((a, b) => a[0] - b[0]); for (const q of I) q[1](); return P;
 }
 
 /* ---------- Figurines : soldats, gens, bêtes, chariots, navires ---------- */
-const atlas = (() => {
+const atlas = {}, atlas0 = (() => {
   const L = {}; const add = (n, P, noInk) => { L[n] = noInk ? P : P.ink(0.3, 245); };
   const BODY = ['..cCc..', '.cCccK.', '.cCccK.', '.eCccKs', '.tttttt', '.cCccK.', '.cC.cK.'], ARCH = ['..NNn..', '.NNnnn.', '.cCccK.', '.sCccKs', '.tttttt', '.cCccK.', '.cC.cK.'];
   const HELM = ['..iMm..', '.iMMmd.', '.MMmmd.', '.dsskS.', '..ssS..'], HOOD = ['..CCc..', '.CcccK.', '.CcccK.', '.KsskS.', '..ssS..'], CHAP = ['...iM..', '..iMmd.', '.iMMmmd', '..sskS.', '..ssS..'];
@@ -306,6 +310,8 @@ const atlas = (() => {
     end();
   }
   add('mort', text(['....cCc.....', '.sscCccKtcc.', 'iMscccKKtcKb', 'dm.sKKK.tKbb'], 6, 3));
+  // crâne : la faim et la fièvre des troupes coupées de leurs terres
+  L.crane = text(['..iii..', '.iiiiM.', 'iiiiiMd', 'ikkikkd', 'ikkikkd', '.iikMd.', '..iMi..', '..M.d..'], 3, 7).ink(0.1, 240);
   // flèches en vol
   add('trait0', text(['yWWWWi'], 3, 0), 1); add('trait1', text(['y....', '.WW..', '...Wi'], 2, 1), 1); add('trait2', text(['...Wi', '.WW..', 'y....'], 2, 1), 1);
   // chariot bâché tiré par un cheval, trois temps
@@ -329,11 +335,16 @@ const atlas = (() => {
   { const P = new Pix(24, 9, 11, 5); for (let i = -9; i <= 9; i++) { for (let j = -2; j <= 1; j++) P.set(i, j, tone(ramp([156, 108, 66]), j === -2 ? 4 : j === 1 ? 0 : (i + 30) % 6 === 0 ? 1 : 2)); if (hash(i, 3) < 0.6) P.set(i, 3, [228, 240, 242], 160); } add('radeau', P); }
   // échafaudages
   for (const [n, w, h] of [['ech0', 11, 11], ['ech1', 19, 19], ['ech2', 31, 29]]) L[n] = scaffold(w >> 1, h);
-  // rangement dans une seule image
+  return L;
+})();
+/* Rangement de toutes les figurines dans une seule image. greffe({ nom : sprite }) en ajoute d'autres, avant l'ouverture de la carte. */
+const greffe = M => {
+  const L = Object.assign({}, atlas.art, M);
   const names = Object.keys(L).sort((a, b) => L[b].h - L[a].h), W = 512, R = {}; let x = 0, y = 0, rh = 0; for (const n of names) { const s = L[n]; if (x + s.w + 2 > W) { x = 0; y += rh; rh = 0; } R[n] = [x + 1, y + 1, s.w, s.h, s.ox, s.oy]; x += s.w + 2; rh = Math.max(rh, s.h + 2); } const Hh = y + rh, base = new Uint8Array(W * Hh * 4), mask = new Uint8Array(W * Hh);
   for (const n of names) { const s = L[n], [u, v] = R[n]; for (let j = 0; j < s.h; j++) for (let i = 0; i < s.w; i++) { const a = (j * s.w + i) * 4, b = ((v + j) * W + u + i) * 4, k = s.d[a + 3] / 255; for (let q = 0; q < 3; q++) base[b + q] = s.d[a + q] * k; base[b + 3] = s.d[a + 3]; if (s.m) mask[b >> 2] = s.m[a >> 2]; } }
-  return { at: R, w: W, h: Hh, base, mask, art: L };
-})();
+  return Object.assign(atlas, { at: R, w: W, h: Hh, base, mask, art: L });
+};
+greffe(atlas0);
 
-root.FeodalisPixel = { TX, Pix, ramp, tone, mix, rng, hash, text, LET, SNOW, WOOD, STYLE, SIZE, FIELD, BUILD, dwelling, house, rampart, gate, turret, scaffold, field, tree, prop, PROPS, awning, pier, lighthouse, castle, tower, face, slope, atlas };
+root.FeodalisPixel = { TX, Pix, ramp, tone, mix, rng, hash, text, LET, SNOW, WOOD, STYLE, SIZE, FIELD, BUILD, dwelling, house, rampart, gate, turret, scaffold, field, tree, prop, PROPS, awning, pier, castle, tower, face, slope, atlas, gable, eave, door, arch, pane, cupola, terrace, etals, lighthouse, AWN, ARBRES, greffe };
 })(typeof self !== 'undefined' ? self : globalThis);

@@ -1,6 +1,6 @@
 # Féodalis
 
-Jeu de conquête médiéval en temps réel, en français, sur six vraies cartes. Fondez un royaume, faites grandir vos villes, soumettez vos voisins.
+Jeu de conquête médiéval en temps réel, en français, sur douze vraies cartes du monde vers 1180. Fondez un royaume, faites grandir vos villes, assiégez vos rivaux, tenez vos vassaux.
 
 **Jouer** : https://fradeke2.github.io/
 
@@ -8,12 +8,14 @@ Jeu de conquête médiéval en temps réel, en français, sur six vraies cartes.
 
 ## Sources
 
-**Musiques et sons**, tous CC0 (domaine public), via OpenGameArt.org : RandomMind (musiques), Of Far Different Nature (air de John Dowland, 1597), Umplix (musique), StumpyStrust (cors), StarNinjas (épées, foule, livres), Ben Jaszczak et Brian Nelson (arcs, lames), William Hector (tambours), bart (atelier), themightyglider (enclume), kheetor (arbre), PWL (cloches), rubberduck (pièces, bois, pierre), syncopika et Amarikah (pièces, sac d'or), Spring Spring (cartes), EZduzziteh (cheval), jasinski et transitking (vagues), Thimras (oiseaux, rivière), Bashar3A (vent), Bobjt (foule), eXpl0it3r (applaudissements), AntumDeluge (mouton).
+**Musiques et sons**, tous CC0 (domaine public), via OpenGameArt.org : RandomMind (musiques), Of Far Different Nature (air de John Dowland, 1597), Umplix (musique), StumpyStrust (cors), StarNinjas (épées, foule, livres), Ben Jaszczak et Brian Nelson (arcs, lames), William Hector (tambours), bart (atelier), themightyglider (enclume), kheetor (arbre), PWL (cloches), rubberduck (pièces, bois, pierre), syncopika et Amarikah (pièces, sac d'or), Spring Spring (cartes), EZduzziteh (cheval), jasinski et transitking (vagues), Thimras (oiseaux, rivière), Bashar3A (vent), Bobjt (foule), eXpl0it3r (applaudissements), AntumDeluge (mouton), PagDev ([feu de bois](https://opengameart.org/content/fireplace-sound-loop)), Independent.nu ([bois qui se brise](https://opengameart.org/content/35-wooden-crackshitsdestructions)), rubberduck ([éboulis](https://opengameart.org/content/80-cc0-rpg-sfx)).
+
+**Flammes et fumées**, toutes CC0 (domaine public), via OpenGameArt.org, réduites et recolorées pour le jeu : BenHickling ([Animated Fire](https://opengameart.org/content/animated-fire)), i_rk_jain ([Fire](https://opengameart.org/content/fire-9)), ArlanTR ([Campfire](https://opengameart.org/content/campfire-pixel-art-animated)), Reactorcore ([Fire Smoke Animations](https://opengameart.org/content/fire-smoke-animations)). Ruines, échafaudages, tentes et machines de siège sont dessinés par le code.
 
 **Emblèmes et pictogrammes** : game-icons.net, par Lorc, Delapouite, Skoll et Caro Asercion, licence **CC BY 3.0** : garder cette mention si le jeu est diffusé.
 
-**Cartes** : Natural Earth (domaine public) et Terrain Tiles / AWS Open Data (SRTM, GMTED2010, ETOPO1).
+**Cartes** : côtes, lacs et fleuves de Natural Earth (domaine public), relief de Terrain Tiles / AWS Open Data (SRTM, GMTED2010, ETOPO1). Climats, villes d’époque, royaumes et noms de lieux des cartes lointaines : listes originales.
 
 **Polices** (OFL) : Almendra, Almendra SC, Pirata One, Metamorphous, UnifrakturCook, Caudex, MedievalSharp.
 
-Code, pixel art, cartes peintes et textures : originaux.
+Code, pixel art, cartes peintes et textures : originaux, sauf les flammes et fumées citées plus haut.
