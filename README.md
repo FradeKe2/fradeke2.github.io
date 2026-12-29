@@ -19,3 +19,7 @@ Jeu de conquête médiéval en temps réel, en français, sur douze vraies carte
 **Polices** (OFL) : Almendra, Almendra SC, Pirata One, Metamorphous, UnifrakturCook, Caudex, MedievalSharp.
 
 Code, pixel art, cartes peintes et textures : originaux, sauf les flammes et fumées citées plus haut.
+
+## Licence
+
+**© 2026 FradeKe2. Tous droits réservés.** Le code est visible, mais Féodalis n'est pas un logiciel libre : le copier, le modifier ou le republier demande une autorisation écrite. Les éléments cités dans « Sources » gardent leur propre licence. Détails dans [LICENSE](LICENSE).
