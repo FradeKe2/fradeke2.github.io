@@ -1,19 +1,20 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <title>Féodalis</title>
-<meta name="claude:search" content="Féodalis est un jeu de stratégie médiéval en temps réel, en français, sur de vraies cartes d'Europe, du Maghreb et du Levant. On fonde des villes que l'on voit grandir maison par maison grâce au commerce et aux habitants, on y bâtit ferme, marché, camp, port, église et murailles, on conquiert des cités, on négocie pactes et vassaux face à des royaumes dirigés par l'ordinateur. Blasons, musique médiévale et bruitages réels. Genre : jeu de conquête de territoire, grande stratégie, solo.">
+<meta name="claude:search" content="Féodalis is a free real-time medieval strategy game for the browser, on real maps of Europe, the Mediterranean, Asia and West Africa. Found towns and watch them grow house by house through trade and settlers, build farms, markets, camps, ports, churches and walls, besiege cities, and make pacts and vassals among computer-run kingdoms. Heraldry, medieval music and recorded sounds. Playable in English, French, Spanish, Portuguese and German. Genre: territory conquest, grand strategy, single player.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="description" content="Jeu de conquête médiéval gratuit : fondez un royaume, faites grandir vos villes, soumettez vos voisins.">
+<meta name="description" content="Free medieval conquest game in your browser: found a kingdom, grow your towns, bend your neighbours to your rule.">
 <meta name="theme-color" content="#2a1810">
 <link rel="icon" type="image/png" href="img/icone-64.png"><link rel="apple-touch-icon" href="img/icone-180.png">
 <meta property="og:type" content="website"><meta property="og:title" content="Féodalis"><meta property="og:url" content="https://fradeke2.github.io/">
-<meta property="og:description" content="Fondez un royaume, faites grandir vos villes, soumettez vos voisins."><meta property="og:image" content="https://fradeke2.github.io/img/apercu.jpg"><meta property="og:locale" content="fr_FR"><meta name="twitter:card" content="summary_large_image">
+<meta property="og:description" content="Found a kingdom, grow your towns, bend your neighbours to your rule. Free, in your browser."><meta property="og:image" content="https://fradeke2.github.io/img/apercu.jpg"><meta property="og:locale" content="en_GB"><meta property="og:locale:alternate" content="fr_FR"><meta property="og:locale:alternate" content="es_ES"><meta property="og:locale:alternate" content="pt_BR"><meta property="og:locale:alternate" content="de_DE"><meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Almendra:ital,wght@0,400;0,700;1,400&family=Almendra+SC&family=Metamorphous&family=Pirata+One&family=UnifrakturCook:wght@700&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caudex:wght@400;700&family=MedievalSharp&text=0123456789&display=swap">
-<link rel="stylesheet" href="css/style.css?v=15">
+<link rel="stylesheet" href="css/style.css?v=16">
+<link rel="stylesheet" href="css/atelier.css?v=16">
 </head>
 <body class="in-menu">
 <canvas id="map"></canvas><canvas id="over"></canvas><div id="ombre"></div>
@@ -22,18 +23,18 @@
   <h1>Féodalis</h1>
   <p class="lead">Fondez un royaume, faites grandir vos villes, soumettez vos voisins.</p>
   <button id="resume" class="btn vert large" hidden></button>
-  <div id="armes"><div id="grandEcu"></div><div>
+  <div id="armes"><button id="grandEcu"></button><div>
     <label class="f" for="name">Votre royaume</label>
     <div class="row nom"><input id="name" maxlength="16" autocomplete="off" spellcheck="false"><button id="dice" class="btn" title="Un autre nom">Autre nom</button></div>
     <div class="f">Couleur</div><div id="dyes" role="group" aria-label="Couleur du royaume"></div>
   </div></div>
-  <div class="f">Emblème</div><div id="charges" role="group" aria-label="Emblème du blason"></div>
+  <div id="embleme" class="row"><button id="composer" class="btn or">Composer mon emblème</button><button id="hasard" class="btn">Au hasard</button></div>
   <div class="f">Carte</div><div id="maps"></div>
   <div class="f">Difficulté</div><div id="diff" role="group" aria-label="Difficulté"></div>
   <div class="f">Durée de la partie</div><div id="pace" role="group" aria-label="Durée de la partie"></div>
   <label class="f" for="minors">Petits seigneurs <b id="minorsN"></b></label><input id="minors" type="range" min="0" max="140" step="10">
   <button id="play" class="btn rouge large grand">Choisir mon emplacement</button>
-  <div class="row links"><button id="howto" class="link">Comment jouer</button><button id="credits" class="link">Crédits</button><button id="sonM" class="link">Son</button></div>
+  <div class="row links"><button id="howto" class="link">Comment jouer</button><button id="credits" class="link">Crédits</button><button id="sonM" class="link">Son</button><button id="langM" class="link">Langue</button></div>
 </div></main>
 
 <div id="hud" hidden>
@@ -61,24 +62,26 @@
 <div id="modal" hidden><div class="fenetre"><i class="faite"></i><div class="cadre velin" role="dialog" aria-modal="true" tabindex="-1"></div></div></div>
 <div id="boot"><p>On déroule la carte…</p></div>
 
-<script src="maps/index.js?v=15"></script>
-<script src="js/sim.js?v=15"></script>
-<script src="js/towns.js?v=15"></script>
-<script src="js/cultures.js?v=15"></script>
-<script src="js/guerre.js?v=15"></script>
-<script src="js/vassaux.js?v=15"></script>
-<script src="js/victoire.js?v=15"></script>
-<script src="js/commerce.js?v=15"></script>
-<script src="js/ai.js?v=15"></script>
-<script src="js/icones.js?v=15"></script>
-<script src="js/blason.js?v=15"></script>
-<script src="js/pixel.js?v=15"></script>
-<script src="js/styles.js?v=15"></script>
-<script src="js/feu.js?v=15"></script>
-<script src="js/village.js?v=15"></script>
-<script src="js/armee.js?v=15"></script>
-<script src="js/render.js?v=15"></script>
-<script src="js/audio.js?v=15"></script><script src="js/alertes.js?v=15"></script>
-<script src="js/ui.js?v=15"></script>
+<script src="js/langue.js?v=16"></script>
+<script src="maps/index.js?v=16"></script>
+<script src="js/sim.js?v=16"></script>
+<script src="js/towns.js?v=16"></script>
+<script src="js/cultures.js?v=16"></script>
+<script src="js/guerre.js?v=16"></script>
+<script src="js/vassaux.js?v=16"></script>
+<script src="js/victoire.js?v=16"></script>
+<script src="js/commerce.js?v=16"></script>
+<script src="js/ai.js?v=16"></script>
+<script src="js/icones.js?v=16"></script>
+<script src="js/blason.js?v=16"></script>
+<script src="js/atelier.js?v=16"></script>
+<script src="js/pixel.js?v=16"></script>
+<script src="js/styles.js?v=16"></script>
+<script src="js/feu.js?v=16"></script>
+<script src="js/village.js?v=16"></script>
+<script src="js/armee.js?v=16"></script>
+<script src="js/render.js?v=16"></script>
+<script src="js/audio.js?v=16"></script><script src="js/alertes.js?v=16"></script>
+<script src="js/ui.js?v=16"></script>
 </body>
 </html>

@@ -4,6 +4,7 @@
    1 tour = 1/10 de seconde à la vitesse ×1. */
 (function (root) {
 'use strict';
+const { tr, nom } = root.FeodalisLangue;
 
 /* ---------- Réglages : tout l'équilibrage du jeu est ici ---------- */
 const R = {
@@ -20,24 +21,24 @@ const R = {
   goldBase: 0.8, goldLand: 0.0002,
   /* Durée d'une partie : le même jeu, plus ou moins étiré */
   paces: [
-    { key: 'courte', name: 'Chevauchée', sub: '45 min à 1 h', k: 1.7 },
-    { key: 'normale', name: 'Campagne', sub: '1 h à 2 h', k: 1 },
-    { key: 'longue', name: 'Épopée', sub: '2 h et plus', k: 0.55 }],
+    { key: 'courte', name: tr('Chevauchée'), sub: tr('45 min à 1 h'), k: 1.7 },
+    { key: 'normale', name: tr('Campagne##durée'), sub: tr('1 h à 2 h'), k: 1 },
+    { key: 'longue', name: tr('Épopée'), sub: tr('2 h et plus'), k: 0.55 }],
   season: 600, // tours par saison (60 s)
   seasons: [
-    { key: 'printemps', name: 'Printemps', growth: 1.15, speed: 1,    loss: 1,    gold: 1,   tip: 'La population croît plus vite.' },
-    { key: 'ete',       name: 'Été',       growth: 1,    speed: 1.2,  loss: 0.94, gold: 1,   tip: 'Saison de guerre : armées plus rapides.' },
-    { key: 'automne',   name: 'Automne',   growth: 1,    speed: 1,    loss: 1,    gold: 1.5, tip: 'Moissons : +50 % d’or.' },
-    { key: 'hiver',     name: 'Hiver',     growth: 0.6,  speed: 0.6,  loss: 1.3,  gold: 0.9, tip: 'Attaquer coûte cher. Bâtissez.' }],
+    { key: 'printemps', name: tr('Printemps'), growth: 1.15, speed: 1,    loss: 1,    gold: 1,   tip: tr('La population croît plus vite.') },
+    { key: 'ete',       name: tr('Été'),       growth: 1,    speed: 1.2,  loss: 0.94, gold: 1,   tip: tr('Saison de guerre : armées plus rapides.') },
+    { key: 'automne',   name: tr('Automne'),   growth: 1,    speed: 1,    loss: 1,    gold: 1.5, tip: tr('Moissons : +50 % d’or.') },
+    { key: 'hiver',     name: tr('Hiver'),     growth: 0.6,  speed: 0.6,  loss: 1.3,  gold: 0.9, tip: tr('Attaquer coûte cher. Bâtissez.') }],
   truce: 2400,       // Trêve de Dieu : aucun royaume n'attaque un autre royaume pendant 4 min
   pact: 6000, traitor: 1800, hostile: 1200,
   win: 0.6,
   maxLvl: 3, fleetGold: 120,
   diff: [
-    { key: 'ecuyer',    name: 'Écuyer',    sub: 'Facile',         grow: 0.62, think: 42, bold: 2.2, human: 0.35 },
-    { key: 'chevalier', name: 'Chevalier', sub: 'Normal',         grow: 0.68, think: 37, bold: 2, human: 0.42 },
-    { key: 'seigneur',  name: 'Seigneur',  sub: 'Difficile',      grow: 0.88, think: 25, bold: 1.58, human: 0.82 },
-    { key: 'empereur',  name: 'Empereur',  sub: 'Très difficile', grow: 1, think: 18, bold: 1.35, human: 1 }],
+    { key: 'ecuyer',    name: tr('Écuyer'),    sub: tr('Facile'),         grow: 0.62, think: 42, bold: 2.2, human: 0.35 },
+    { key: 'chevalier', name: tr('Chevalier'), sub: tr('Normal'),         grow: 0.68, think: 37, bold: 2, human: 0.42 },
+    { key: 'seigneur',  name: tr('Seigneur##difficulté'),  sub: tr('Difficile'),      grow: 0.88, think: 25, bold: 1.58, human: 0.82 },
+    { key: 'empereur',  name: tr('Empereur'),  sub: tr('Très difficile'), grow: 1, think: 18, bold: 1.35, human: 1 }],
 };
 
 /* File de priorité binaire compacte (clé flottante → case) */
@@ -192,17 +193,17 @@ class Game {
   /* Réponse d'une IA, toujours accompagnée d'une raison lisible */
   pactAnswer(from, to) {
     const A = this.players[from], B = this.players[to], rel = this.r(to, from), mine = this.power(B), his = this.power(A);
-    const G = this.league, union = this.leagued(from, to); if (G && G.id === from && G.ids.includes(to)) return [false, 'Nous avons juré de vous arrêter.'];
-    if (A.traitor > this.tick && !union) return [false, 'Personne ne se fie à un parjure.'];
-    if (this.allied(from, to)) return [false, 'Nous sommes déjà liés.'];
+    const G = this.league, union = this.leagued(from, to); if (G && G.id === from && G.ids.includes(to)) return [false, tr('Nous avons juré de vous arrêter.')];
+    if (A.traitor > this.tick && !union) return [false, tr('Personne ne se fie à un parjure.')];
+    if (this.allied(from, to)) return [false, tr('Nous sommes déjà liés.')];
     let s = rel + (his > mine ? 25 : -12) + (B.trait.loyal - 0.5) * 30; if (union || G && G.ids.includes(to)) s += (union ? 100 : 60) * G.heat; // contre le plus fort, on oublie les vieilles querelles
     if (this.realm(from) > this.landTotal * 0.3) s -= 40;
     for (const t of this.attacks) if (t.to === to && t.from !== from) s += 12;
     if (this.hostile(from, to)) s -= his > mine * 1.5 ? 5 : 35;
-    if (s > 0) return [true, 'Que nos bannières flottent en paix.'];
-    if (this.realm(from) > this.landTotal * 0.3) return [false, 'Votre puissance nous inquiète trop.'];
-    if (rel < -30) return [false, 'Nous n’oublions pas vos offenses. Un présent aiderait.'];
-    return [false, 'Vous ne nous faites pas assez peur.'];
+    if (s > 0) return [true, tr('Que nos bannières flottent en paix.')];
+    if (this.realm(from) > this.landTotal * 0.3) return [false, tr('Votre puissance nous inquiète trop.')];
+    if (rel < -30) return [false, tr('Nous n’oublions pas vos offenses. Un présent aiderait.')];
+    return [false, tr('Vous ne nous faites pas assez peur.')];
   }
 
   /* ---------- Guerre ---------- */
@@ -379,7 +380,7 @@ class Game {
   }
 
   /* ---------- Ordres (joueur et IA passent par ici) ---------- */
-  offerPact(from, to) { const B = this.players[to]; if (this.allied(from, to)) return [false, 'Vous êtes déjà liés.']; if (this.dip(from) !== from) return [false, 'Une marche n’a d’autre paix que celle de son suzerain.']; if (this.dip(to) !== to) return [false, `Nous n’avons d’autre paix que celle de ${this.players[B.suz].name}, notre suzerain. Voyez avec lui.`]; if (B.kind === 'human') { if (!this.events.some(e => e.type === 'offre' && e.a === from)) this.ev('offre', { a: from, b: to }); return [false, '']; } if (B.kind === 'minor' && !this.hostile(from, to) && this.r(to, from) > -30) { this.setPact(from, to); return [true, 'Un petit seigneur ne refuse pas la paix.']; } const r = this.pactAnswer(from, to); if (r[0]) this.setPact(from, to); else this.mood(to, from, -2); return r; }
+  offerPact(from, to) { const B = this.players[to]; if (this.allied(from, to)) return [false, tr('Vous êtes déjà liés.')]; if (this.dip(from) !== from) return [false, tr('Une marche n’a d’autre paix que celle de son suzerain.')]; if (this.dip(to) !== to) return [false, tr`Nous n’avons d’autre paix que celle de ${nom(this.players[B.suz].name)}, notre suzerain. Voyez avec lui.`]; if (B.kind === 'human') { if (!this.events.some(e => e.type === 'offre' && e.a === from)) this.ev('offre', { a: from, b: to }); return [false, '']; } if (B.kind === 'minor' && !this.hostile(from, to) && this.r(to, from) > -30) { this.setPact(from, to); return [true, tr('Un petit seigneur ne refuse pas la paix.')]; } const r = this.pactAnswer(from, to); if (r[0]) this.setPact(from, to); else this.mood(to, from, -2); return r; }
   breakPact(from, to) { const N = this.N, P = this.players[from]; if (this.pact[from * N + to] > this.tick) { this.pact[from * N + to] = this.pact[to * N + from] = 0; P.traitor = this.tick + R.traitor; this.mood(to, from, -60); for (const q of this.players) if (q && q.alive && q.id !== from) this.mood(q.id, from, -18); this.ev('parjure', { a: from, b: to }); } }
   gift(from, to, g) { const P = this.players[from]; if (P.gold < g) return false; P.gold -= g; this.players[to].gold += g; this.mood(to, from, Math.min(45, 10 + g / 12)); return true; }
   retreat(id, aid) { this.attacks = this.attacks.filter(a => { if (a.id === aid && a.from === id) { const x = a.troops * (a.cut ? 0.6 : 0.15), P = this.players[id]; P.pop += a.troops - x; if (a.to) { P.lost += x; this.toll(id, a.to, 'h', x); } return false; } return true; }); }
@@ -432,6 +433,7 @@ class Game {
     let i = 0; for (let k = 0; k < s.owner.length; k += 2) { g.owner.fill(s.owner[k], i, i + s.owner[k + 1]); i += s.owner[k + 1]; }
     g.rel = Float32Array.from(s.rel); g.pact = Int32Array.from(s.pact); g.war = Int32Array.from(s.war); g.blds = s.blds; g.bAt.fill(-1); g.blds.forEach((b, k) => { if (b) g.bAt[b.i] = k; });
     g.lostShown = s.lostShown; g.events = []; g.ships = s.ships; g.roads = s.roads; g.caras = s.caras; g.usedNames = s.usedNames; g.traders = []; g.survey(); g.listBridges(); g.touch = []; g.listForts(); g.heads = s.heads || []; g.recut(s.pokes); for (const w of s.feuds || []) g.feuds.set(g.pair(w.a, w.b), w); g.unstow(s); g.reign = s.reign || null; g.crowned = s.crowned || null; g.league = s.league || null; g.past = s.past || g.past; for (const p of g.players) if (p && p.alive) { const inc = p.inc; g.recalc(p); p.inc = inc; }
+    for (const b of g.blds) if (b && b.type === 'ville' && b.owner && b.why) b.why = g.whys(b);
     g.attacks = []; for (const a of s.attacks) { const t = Object.assign({ id: g.aid++, heap: new Heap(), clock: 0, ford: [], base: a.from }, a); g.seed_(t, 1); if (t.heap.size) g.attacks.push(t); else g.players[a.from].pop += a.troops; }
     return g;
   }

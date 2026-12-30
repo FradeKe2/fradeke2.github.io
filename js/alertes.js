@@ -2,6 +2,7 @@
    menaces() lit la partie, bord() trouve la place d'une pastille ; l'affichage est dans ui.js. */
 (function (root) {
 'use strict';
+const { tr } = root.FeodalisLangue;
 
 /* Ce qui menace un royaume, une ligne par assaillant (et une par flotte en route), le plus gros d'abord :
    { cle, de: l'assaillant, quoi: 'attaque' | 'siege' | 'flotte', x, y: où regarder, n: ses hommes, k, nom: la ville assiégée, t0 }. Les coups de main de moins de min hommes ne valent pas une alerte. */
@@ -26,7 +27,7 @@ function bord(x, y, cx, cy, W, H, rx, ry, pris, marge = 14) {
   }
   return null;
 }
-const COTES = ['à l’est', 'au sud-est', 'au sud', 'au sud-ouest', 'à l’ouest', 'au nord-ouest', 'au nord', 'au nord-est'], cote = a => COTES[(Math.round(a / Math.PI * 4) + 8) % 8];
+const COTES = [tr('à l’est'), tr('au sud-est'), tr('au sud'), tr('au sud-ouest'), tr('à l’ouest'), tr('au nord-ouest'), tr('au nord'), tr('au nord-est')], cote = a => COTES[(Math.round(a / Math.PI * 4) + 8) % 8];
 
 root.FeodalisAlertes = { menaces, bord, cote };
 })(typeof self !== 'undefined' ? self : globalThis);

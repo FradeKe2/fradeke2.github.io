@@ -1,7 +1,7 @@
 /* Féodalis — la guerre et ses ravages : sièges, villes prises et incendiées, rénovation, terres encerclées. */
 (function (root) {
 'use strict';
-const { Game, R } = root.Feodalis, P = Game.prototype;
+const { Game, R } = root.Feodalis, P = Game.prototype, { tr } = root.FeodalisLangue;
 
 /* ---------- Réglages ---------- */
 /* Siège. Par taille de ville, du hameau à la cité : rayon du cœur (cases), durée (secondes, avec juste les hommes qu'il faut),
@@ -98,9 +98,9 @@ P.burn = function (b, prev, s) {
   b.pop = Math.max(60, b.pop * (0.78 - 0.28 * v)); b.pros = Math.max(5, b.pros - 28 - 14 * v); b.burn = 0.25 + 0.6 * v; b.ruin = 1; b.lord = prev; const F = R.ruine.fire; b.fireT = this.tick + Math.round((F[0] + (F[1] - F[0]) * v) * R.tps / this.pace);
 };
 P.renovInfo = function (id, k) {
-  const b = this.blds[k], p = this.players[id], C = R.ruine.cost; if (!b || b.type !== 'ville' || !b.ruin) return { cost: 0, time: 0, why: 'Rien à rénover' }; let n = 0; for (const w in b.bld) n += b.bld[w];
+  const b = this.blds[k], p = this.players[id], C = R.ruine.cost; if (!b || b.type !== 'ville' || !b.ruin) return { cost: 0, time: 0, why: tr('Rien à rénover') }; let n = 0; for (const w in b.bld) n += b.bld[w];
   const cost = Math.round((C.base + C.folk * b.pop + C.work * n) * (0.6 + 0.8 * b.burn) * (1 + C.realm * Math.max(0, (p.towns || 1) - 1)) * (id === b.lord ? R.ruine.back : 1) / 10) * 10, time = Math.round((R.ruine.time[0] + R.ruine.time[1] * this.tier(b)) * R.tps / this.pace);
-  return { cost, time, why: b.owner !== id ? 'Cette ville n’est pas à vous' : b.ruin === 1 ? 'La ville brûle encore' : b.ruin === 3 ? 'Rénovation en cours' : b.sg ? 'L’ennemi est sous les murs' : p.gold < cost ? 'or' : '' };
+  return { cost, time, why: b.owner !== id ? tr('Cette ville n’est pas à vous') : b.ruin === 1 ? tr('La ville brûle encore') : b.ruin === 3 ? tr('Rénovation en cours') : b.sg ? tr('L’ennemi est sous les murs') : p.gold < cost ? 'or' : '' };
 };
 P.renovate = function (id, k) { const o = this.renovInfo(id, k), b = this.blds[k]; if (o.why) return o.why; this.players[id].gold -= o.cost; b.ruin = 3; b.work = { k: 'renov', t0: this.tick, t1: this.tick + o.time, b0: b.burn }; return null; };
 /* Tous les dix tours : le feu s'éteint, le chantier avance */

@@ -2,30 +2,30 @@
    Une ville est un être vivant : des habitants, une prospérité, des bâtiments, des routes. Tout le reste en découle. */
 (function (root) {
 'use strict';
-const { Game, R } = root.Feodalis, P = Game.prototype;
+const { Game, R } = root.Feodalis, P = Game.prototype, { tr, plur, num } = root.FeodalisLangue;
 
 R.town = { cost: 400, step: 0.45, gap: 46, start: 90,
-  tiers: [[0, 'Hameau'], [700, 'Village'], [2000, 'Bourg'], [5000, 'Ville'], [10000, 'Cité']] };
-R.fortress = { cost: 350, step: 0.45, gap: 24, time: [240, 380, 560], names: ['Motte castrale', 'Donjon de pierre', 'Château fort'] };
+  tiers: [[0, tr('Hameau')], [700, tr('Village')], [2000, tr('Bourg')], [5000, tr('Ville##taille')], [10000, tr('Cité')]] };
+R.fortress = { cost: 350, step: 0.45, gap: 24, time: [240, 380, 560], names: [tr('Motte castrale'), tr('Donjon de pierre'), tr('Château fort')] };
 /* tier : taille de ville requise pour chaque niveau. time : durée du chantier, en tours */
 R.works = {
-  ferme:     { name: 'Ferme',               lv: ['Champs', 'Ferme', 'Domaine et moulin'],        cost: 200, tier: [0, 1, 2], time: 230,  tip: 'Nourrit la ville : elle grandit plus et plus vite.', fx: l => `+${1500 * l} habitants possibles, +${R.capFarm * l} dans la campagne` },
-  marche:    { name: 'Marché',              lv: ['Étals', 'Place du marché', 'Halles'],          cost: 300, tier: [0, 1, 3], time: 300,  tip: 'Envoie davantage de caravanes, et attire de nouveaux habitants.', fx: l => `+${(0.5 * l).toString().replace('.', ',')} or/s, caravanes ${['', '+60', '+120', '+180'][l]} %, prospérité +${8 * l}` },
-  camp:      { name: 'Camp d’entraînement', lv: ['Champ de tir', 'Camp', 'Caserne'],             cost: 350, tier: [1, 2, 3], time: 340, tip: 'Forme des recrues pour le royaume et garde les environs.', fx: l => `Recrutement +${5 * l} %, défense locale +${12 * l} %` },
-  port:      { name: 'Port',                lv: ['Ponton', 'Port', 'Grand port'],                cost: 350, tier: [0, 1, 3], time: 340, tip: 'Commerce maritime, flottes gratuites et presque deux fois plus rapides.', fx: l => `${l} navire${l > 1 ? 's' : ''} marchand${l > 1 ? 's' : ''}, prospérité +${5 * l}`, coast: 1 },
-  eglise:    { name: 'Église',              lv: ['Chapelle', 'Église', 'Cathédrale'],            cost: 380, tier: [1, 2, 4], time: 440, tip: 'Rend la ville prospère et la console après un siège.', fx: l => `Prospérité +${9 * l}` },
-  murailles: { name: 'Murailles',           lv: ['Palissade', 'Remparts', 'Double enceinte'],    cost: 420, tier: [1, 2, 3], time: 440, tip: 'L’ennemi doit assiéger la ville, et il perd beaucoup d’hommes autour d’elle.', fx: l => `Siège ${['', 'plus long de moitié', 'deux fois plus long', 'presque trois fois plus long'][l]}, pertes ennemies ×${(1.25 + 0.3 * l).toFixed(2).replace('.', ',')} à ${11 + 4 * l} lieues` },
-  pont:      { name: 'Pont',                lv: ['Passerelle de bois', 'Pont de pierre', 'Pont habité'], cost: 340, tier: [1, 2, 3], time: 360, tip: 'Ouvre l’autre rive : la ville s’y étend, marchands et armées passent le fleuve.', fx: l => `+${600 * l} habitants possibles, prospérité +${4 * l}, caravanes +${15 * l} %`, rive: 1 },
-  forge:     { name: 'Forge',               lv: ['Forge', 'Armurerie', 'Arsenal'],               cost: 420, tier: [1, 2, 3], time: 370, tip: 'De meilleures armes : toutes vos attaques coûtent moins d’hommes.', fx: l => `Pertes à l’attaque −${4 * l} %` },
-  guilde:    { name: 'Halle des guildes',   lv: ['Maison de guilde', 'Halle', 'Grande halle'],   cost: 600, tier: [2, 3, 4], time: 470, tip: 'Les marchands s’installent : beaucoup plus d’or.', fx: l => `Or de la ville +${20 * l} %, prospérité +${5 * l}` },
+  ferme:     { name: tr('Ferme'),               lv: [tr('Champs'), tr('Ferme'), tr('Domaine et moulin')],        cost: 200, tier: [0, 1, 2], time: 230,  tip: tr('Nourrit la ville : elle grandit plus et plus vite.'), fx: l => tr`+${1500 * l} habitants possibles, +${R.capFarm * l} dans la campagne` },
+  marche:    { name: tr('Marché'),              lv: [tr('Étals'), tr('Place du marché'), tr('Halles')],          cost: 300, tier: [0, 1, 3], time: 300,  tip: tr('Envoie davantage de caravanes, et attire de nouveaux habitants.'), fx: l => tr`+${num(0.5 * l, 1)} or/s, caravanes +${60 * l} %, prospérité +${8 * l}` },
+  camp:      { name: tr('Camp d’entraînement'), lv: [tr('Champ de tir'), tr('Camp'), tr('Caserne')],             cost: 350, tier: [1, 2, 3], time: 340, tip: tr('Forme des recrues pour le royaume et garde les environs.'), fx: l => tr`Recrutement +${5 * l} %, défense locale +${12 * l} %` },
+  port:      { name: tr('Port'),                lv: [tr('Ponton'), tr('Port'), tr('Grand port')],                cost: 350, tier: [0, 1, 3], time: 340, tip: tr('Commerce maritime, flottes gratuites et presque deux fois plus rapides.'), fx: l => plur(l) ? tr`${l} navires marchands, prospérité +${5 * l}` : tr`${l} navire marchand, prospérité +${5 * l}`, coast: 1 },
+  eglise:    { name: tr('Église'),              lv: [tr('Chapelle'), tr('Église'), tr('Cathédrale')],            cost: 380, tier: [1, 2, 4], time: 440, tip: tr('Rend la ville prospère et la console après un siège.'), fx: l => tr`Prospérité +${9 * l}` },
+  murailles: { name: tr('Murailles'),           lv: [tr('Palissade'), tr('Remparts'), tr('Double enceinte')],    cost: 420, tier: [1, 2, 3], time: 440, tip: tr('L’ennemi doit assiéger la ville, et il perd beaucoup d’hommes autour d’elle.'), fx: l => `${['', tr('Siège plus long de moitié'), tr('Siège deux fois plus long'), tr('Siège presque trois fois plus long')][l]}, ${tr`pertes ennemies ×${num(1.25 + 0.3 * l, 2, 2)} à ${11 + 4 * l} lieues`}` },
+  pont:      { name: tr('Pont'),                lv: [tr('Passerelle de bois'), tr('Pont de pierre'), tr('Pont habité')], cost: 340, tier: [1, 2, 3], time: 360, tip: tr('Ouvre l’autre rive : la ville s’y étend, marchands et armées passent le fleuve.'), fx: l => tr`+${600 * l} habitants possibles, prospérité +${4 * l}, caravanes +${15 * l} %`, rive: 1 },
+  forge:     { name: tr('Forge'),               lv: [tr('Forge'), tr('Armurerie'), tr('Arsenal')],               cost: 420, tier: [1, 2, 3], time: 370, tip: tr('De meilleures armes : toutes vos attaques coûtent moins d’hommes.'), fx: l => tr`Pertes à l’attaque −${4 * l} %` },
+  guilde:    { name: tr('Halle des guildes'),   lv: [tr('Maison de guilde'), tr('Halle##guilde'), tr('Grande halle')],   cost: 600, tier: [2, 3, 4], time: 470, tip: tr('Les marchands s’installent : beaucoup plus d’or.'), fx: l => tr`Or de la ville +${20 * l} %, prospérité +${5 * l}` },
 };
 /* Les routes naissent sous les pas des marchands : un sentier d'abord, puis mieux si le commerce et les villes suivent.
    use : caravanes passées ; tier : taille de la plus petite des deux villes ; pop : habitants des deux réunis */
 R.road = { reach: 240, pace: 0.11, links: [1, 2, 3, 3, 4], lv: [
-  { name: 'Sentier', use: 0, tier: 0, pop: 0 },
-  { name: 'Chemin de terre', use: 7, tier: 0, pop: 1200 },
-  { name: 'Grande route', use: 38, tier: 1, pop: 6500 },
-  { name: 'Voie pavée', use: 95, tier: 2, pop: 15000 }] };
+  { name: tr('Sentier'), use: 0, tier: 0, pop: 0 },
+  { name: tr('Chemin de terre'), use: 7, tier: 0, pop: 1200 },
+  { name: tr('Grande route'), use: 38, tier: 1, pop: 6500 },
+  { name: tr('Voie pavée'), use: 95, tier: 2, pop: 15000 }] };
 const EMPTY = () => { const o = {}; for (const k in R.works) o[k] = 0; return o; };
 const NAMES = {
   nord: 'Villeneuve,Châteauneuf,Beaulieu,Clairval,Rochefort,Belmont,Sauveterre,Beaumont,Hauterive,Montfort,Grandval,Longpré,Montclair,Saint-Aubin,Saint-Rémy,Saint-Gilles,Neuville,Aubépine,Bellefontaine,Franchevaux,Hautmont,Pierrefitte,Boisrobert,Malval,Tournebride,Chantemerle,Valfleury,Courtenay,Mortagne,Saint-Loup,Froidmont,Roncevaux,Brocéliande,Vertbois,Maisoncelle,Orval',
@@ -107,12 +107,13 @@ P.build = function (id, type, i) {
   this.recalc(p); return null;
 };
 /* ---------- Chantiers ---------- */
+const REQUIS = ['', tr('Village requis'), tr('Bourg requis'), tr('Ville requise'), tr('Cité requise')];
 P.improveInfo = function (id, k, key) {
-  const b = this.blds[k], p = this.players[id]; if (!b) return { why: 'Ruines.' }; if (b.ruin) return { lvl: b.bld[key], max: false, cost: 0, time: 0, need: 0, why: b.ruin === 1 ? 'La ville brûle' : b.ruin === 3 ? 'Rénovation en cours' : 'À rénover d’abord' };
-  if (b.type === 'fort') { const l = b.lvl, cost = Math.round(R.fortress.cost * (1 + l) * 1.25 * (p.suz ? R.liens[p.lien].fort : 1) / 10) * 10; return { lvl: l, max: l >= 3, cost, time: Math.round(R.fortress.time[Math.min(2, l)] / this.pace), why: l >= 3 ? 'max' : b.work ? 'Chantier en cours' : p.gold < cost ? 'or' : '' }; }
+  const b = this.blds[k], p = this.players[id]; if (!b) return { why: tr('Ruines.') }; if (b.ruin) return { lvl: b.bld[key], max: false, cost: 0, time: 0, need: 0, why: b.ruin === 1 ? tr('La ville brûle') : b.ruin === 3 ? tr('Rénovation en cours') : tr('À rénover d’abord') };
+  if (b.type === 'fort') { const l = b.lvl, cost = Math.round(R.fortress.cost * (1 + l) * 1.25 * (p.suz ? R.liens[p.lien].fort : 1) / 10) * 10; return { lvl: l, max: l >= 3, cost, time: Math.round(R.fortress.time[Math.min(2, l)] / this.pace), why: l >= 3 ? 'max' : b.work ? tr('Chantier en cours') : p.gold < cost ? 'or' : '' }; }
   const W = R.works[key], l = b.bld[key]; let n = 0; for (const q of this.blds) if (q && q.owner === id && q.type === 'ville') for (const x in q.bld) n += q.bld[x];
   const cost = Math.round(W.cost * Math.pow(l + 1, 1.45) * (1 + n * 0.025) / 10) * 10, need = W.tier[Math.min(2, l)];
-  return { lvl: l, max: l >= 3, cost, time: Math.round(W.time * (1 + l * 0.6) / this.pace), need, why: l >= 3 ? 'max' : W.coast && b.dock < 0 ? 'Loin de la mer' : W.rive && !b.rive ? 'Loin d’un fleuve' : this.tier(b) < need ? R.town.tiers[need][1] + ' requis' + (need >= 3 ? 'e' : '') : b.work ? (b.work.k === key ? 'En chantier' : 'Chantier en cours') : p.gold < cost ? 'or' : '' };
+  return { lvl: l, max: l >= 3, cost, time: Math.round(W.time * (1 + l * 0.6) / this.pace), need, why: l >= 3 ? 'max' : W.coast && b.dock < 0 ? tr('Loin de la mer') : W.rive && !b.rive ? tr('Loin d’un fleuve') : this.tier(b) < need ? REQUIS[need] : b.work ? (b.work.k === key ? tr('En chantier') : tr('Chantier en cours')) : p.gold < cost ? 'or' : '' };
 };
 P.improve = function (id, k, key) { const b = this.blds[k], p = this.players[id]; if (!b || b.owner !== id) return 'terre'; const o = this.improveInfo(id, k, key); if (o.why) return o.why; p.gold -= o.cost; p.built = (p.built || 0) + 1; b.work = { k: key, t0: this.tick, t1: this.tick + o.time }; return null; };
 P.listForts = function () {
@@ -123,6 +124,13 @@ P.listForts = function () {
 };
 P.townCap = b => { const L = b.bld; return (900 + 1500 * L.ferme + 900 * L.marche + 600 * L.eglise + 700 * L.guilde + 500 * L.port + 700 * L.murailles + 350 * L.camp + 350 * L.forge + 600 * (L.pont || 0) + 300 * Math.min(4, b.links || 0)) * (0.55 + b.pros / 100 * 0.9); };
 P.townGold = b => b.ruin ? 0 : (0.35 + 0.8 * Math.pow(b.pop / 1000, 0.72)) * (0.45 + b.pros / 100) * (1 + 0.2 * b.bld.guilde) + 0.5 * b.bld.marche;
+/* Ce qui fait la prospérité d'une ville, dans la langue du joueur : [raison, points]. Une reprise le recalcule : la sauvegarde a pu être faite dans une autre langue. */
+P.whys = function (b) {
+  const L = b.bld, siege = b.siege, why = [[tr('Vie quotidienne'), 30]]; if (L.marche) why.push([tr('Marché'), 8 * L.marche]); if (L.eglise) why.push([this.workName(b, 'eglise', L.eglise), 9 * L.eglise]); if (L.port) why.push([tr('Port'), 5 * L.port]); if (L.guilde) why.push([tr('Guildes'), 5 * L.guilde]); if (L.pont) why.push([tr('Pont'), 4 * L.pont]);
+  if (b.links) why.push([b.links > 1 ? tr`${b.links} routes sûres` : tr('Une route sûre'), 5 * Math.min(4, b.links)]); if (b.trade > 0.5) why.push([tr('Commerce récent'), Math.min(12, Math.round(b.trade * 2))]);
+  if (siege) why.push(siege > 1 ? [tr('Assiégée'), -45] : [tr('Ennemi proche'), -15]);
+  if (b.ruin) why.push([[tr('La ville brûle'), -40], [tr('Ville dévastée'), -30], [tr('Rénovation en cours'), -12]][b.ruin - 1]); if (this.tick - b.sack < 1800) why.push([tr('Pillage récent'), -25]); const S = this.season; if (S.key === 'hiver') why.push([tr('Hiver'), -6]); if (S.key === 'automne') why.push([tr('Moissons'), 5]); return why;
+};
 /* Tous les 10 tours : prospérité, naissances, chantiers */
 P.townTick = function () {
   const T = this.tick, S = this.season;
@@ -130,10 +138,8 @@ P.townTick = function () {
     if (b.work && T >= b.work.t1) { const k = b.work.k; b.work = null; if (b.type === 'fort') b.lvl++; else { b.bld[k]++; if (k === 'pont') { if (b.bld.pont < 2) b.faub = 0; this.listBridges(); } } b.done = T; if (b.owner) this.ev('chantier', { a: b.owner, k: this.bAt[b.i], w: k, name: b.name, i: b.i }); }
     if (b.type === 'ville' && !b.bld.pont && b.arche) this.dropBridge(b);
     if (b.type !== 'ville' || !b.owner) continue;
-    const L = b.bld, why = [['Vie quotidienne', 30]]; if (L.marche) why.push(['Marché', 8 * L.marche]); if (L.eglise) why.push([this.workName(b, 'eglise', L.eglise), 9 * L.eglise]); if (L.port) why.push(['Port', 5 * L.port]); if (L.guilde) why.push(['Guildes', 5 * L.guilde]); if (L.pont) why.push(['Pont', 4 * L.pont]);
-    if (b.links) why.push([b.links > 1 ? b.links + ' routes sûres' : 'Une route sûre', 5 * Math.min(4, b.links)]); if (b.trade > 0.5) why.push(['Commerce récent', Math.min(12, Math.round(b.trade * 2))]);
-    let siege = 0; for (const a of this.attacks) if (a.to === b.owner) { const d = Math.hypot(a.cx - b.x, a.cy - b.y); siege = Math.max(siege, d < 9 + a.hw ? 2 : d < 34 + a.hw ? 1 : 0); } if (b.sg) siege = 2; b.siege = siege; if (siege) why.push(siege > 1 ? ['Assiégée', -45] : ['Ennemi proche', -15]);
-    if (b.ruin) why.push([['La ville brûle', -40], ['Ville dévastée', -30], ['Rénovation en cours', -12]][b.ruin - 1]); if (T - b.sack < 1800) why.push(['Pillage récent', -25]); if (S.key === 'hiver') why.push(['Hiver', -6]); if (S.key === 'automne') why.push(['Moissons', 5]);
+    let siege = 0; for (const a of this.attacks) if (a.to === b.owner) { const d = Math.hypot(a.cx - b.x, a.cy - b.y); siege = Math.max(siege, d < 9 + a.hw ? 2 : d < 34 + a.hw ? 1 : 0); } if (b.sg) siege = 2; b.siege = siege;
+    const L = b.bld, why = this.whys(b);
     b.why = why; b.goal = Math.max(0, Math.min(100, why.reduce((s, w) => s + w[1], 0))); b.pros += Math.max(-1.4, Math.min(0.3, (b.goal - b.pros) * 0.03)); b.trade *= 0.985;
     const cap = this.townCap(b); b.cap = cap; b.grow = b.pop < cap ? (1 + b.pop * 0.0034) * (1 - b.pop / cap) * S.growth * (0.5 + b.pros / 100) * this.pace : -(b.pop - cap) * 0.01; if (b.ruin) b.grow = b.ruin === 3 ? Math.min(0, b.grow) : -b.pop * (b.ruin === 1 ? 0.0015 : 0.0002); if (siege > 1) b.grow = Math.min(b.grow, -b.pop * (b.sg ? 0.0025 : 0.004)); if (b.sg && b.grow < 0) this.toll(b.owner, b.sg.by, 'v', Math.min(-b.grow, Math.max(0, b.pop - 60))); b.pop = Math.max(60, b.pop + b.grow);
     // l'autre rive se peuple peu à peu, en quatre minutes de paix
@@ -170,7 +176,7 @@ P.dropBridge = function (b) {
   b.faub = 0; const S = this.sill(b), cut = new Set(); this.roads.forEach((r, n) => { const k = r.path.findIndex(i => S.has(i)); if (k < 0 || !r.lv && r.p <= k) return; r.lv = 0; r.p = Math.max(0, k - 2); r.ok = 0; cut.add(n); });
   if (cut.size) this.caras = this.caras.filter(c => { if (!cut.has(c.r)) return true; const A = this.blds[c.a]; if (A && A.owner) this.lose(A.owner, c.gold, b.i); return false; }); this.listBridges();
 };
-P.roadWhy = function (r) { const N = R.road.lv[r.lv], A = this.blds[r.a], B = this.blds[r.b]; if (!N) return ''; if (r.use < N.use) return `${N.name} après ${N.use - r.use} caravane${N.use - r.use > 1 ? 's' : ''}`; return Math.min(this.tier(A), this.tier(B)) < N.tier || A.pop + B.pop < N.pop ? `${N.name} quand les villes auront grandi` : ''; };
+P.roadWhy = function (r) { const N = R.road.lv[r.lv], A = this.blds[r.a], B = this.blds[r.b]; if (!N) return ''; if (r.use < N.use) { const n = N.use - r.use; return plur(n) ? tr`${N.name} après ${n} caravanes` : tr`${N.name} après ${n} caravane`; } return Math.min(this.tier(A), this.tier(B)) < N.tier || A.pop + B.pop < N.pop ? tr`${N.name} quand les villes auront grandi` : ''; };
 P.roadworks = function () {
   const T = this.tick;
   for (const r of this.roads) { if (r.p < 0) continue; if (T % 10 === 5) r.ok = this.safeRoad(r) && !this.blds[r.a].ruin ? 1 : 0; if (!r.ok) continue; const A = this.blds[r.a], q = r.p | 0; r.p += R.road.pace * (r.lv ? 0.85 : 1) * (0.7 + A.pros / 160) * this.pace;

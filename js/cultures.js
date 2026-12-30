@@ -3,7 +3,7 @@
    Les cartes d'origine n'ont que des cultures ; chaque carte lointaine a sa petite géographie, en longitude et latitude. */
 (function (root) {
 'use strict';
-const { Game, R } = root.Feodalis, P = Game.prototype;
+const { Game, R } = root.Feodalis, P = Game.prototype, { tr } = root.FeodalisLangue;
 
 /* ---------- Pays → culture ---------- */
 const DE = { roum: 'perse', caucase: 'byzance', turkmene: 'steppe', arabie: 'levant', egypte: 'levant', sud_inde: 'inde', lanka: 'inde', birmanie: 'inde', tai: 'inde', tibet: 'steppe', jurchen: 'chine', viet: 'chine', aino: 'japon', sahara: 'sahel', foret: 'guinee',
@@ -43,12 +43,12 @@ P.pays = function (i) { const f = PAYS[this.map.key]; return f ? f(...this.geo(i
 P.culture = function (i) { const p = this.pays(i); return DE[p] || p; };
 
 /* ---------- Sanctuaires : le nom général, puis les trois niveaux ---------- */
-const mosquee = ['Mosquée', 'Oratoire', 'Mosquée', 'Grande Mosquée'], temple = ['Temple', 'Petit sanctuaire', 'Temple', 'Grand temple'], pagode = ['Pagode', 'Petit stûpa', 'Pagode', 'Grande pagode'], bois = ['Sanctuaire', 'Bois sacré', 'Enclos sacré', 'Grand sanctuaire'];
-R.cultes = { maghreb: mosquee, andalou: mosquee, levant: mosquee, arabie: mosquee, egypte: mosquee, perse: mosquee, roum: mosquee, turkmene: mosquee, sahara: mosquee, sahel: ['Mosquée', 'Oratoire', 'Mosquée de banco', 'Grande Mosquée'],
-  inde: temple, sud_inde: temple, lanka: pagode, birmanie: pagode, tai: pagode, tibet: ['Monastère', 'Chörten', 'Monastère', 'Grand monastère'], steppe: ['Sanctuaire', 'Autel du Ciel', 'Sanctuaire', 'Grand sanctuaire'],
-  chine: ['Temple', 'Petit temple', 'Temple', 'Grande pagode'], jurchen: ['Temple', 'Petit temple', 'Temple', 'Grande pagode'], viet: ['Pagode', 'Petite pagode', 'Pagode', 'Grande pagode'], coree: ['Temple', 'Ermitage', 'Temple', 'Grande pagode'],
-  japon: ['Sanctuaire', 'Sanctuaire shintô', 'Temple', 'Grande pagode'], aino: ['Autel', 'Autel des kamuy', 'Enclos sacré', 'Grand autel'], guinee: ['Sanctuaire', 'Bois sacré', 'Autel des ancêtres', 'Grand sanctuaire'], foret: ['Sanctuaire', 'Bois sacré', 'Autel des ancêtres', 'Grand sanctuaire'],
-  nordique: ['Église', 'Chapelle de bois', 'Église en bois debout', 'Cathédrale'], rus: ['Église', 'Chapelle de bois', 'Église de bois', 'Cathédrale'], finnois: bois, eston: bois, baltes: bois, sami: bois };
+const mosquee = [tr('Mosquée'), tr('Oratoire'), tr('Mosquée'), tr('Grande Mosquée')], temple = [tr('Temple'), tr('Petit sanctuaire'), tr('Temple'), tr('Grand temple')], pagode = [tr('Pagode'), tr('Petit stûpa'), tr('Pagode'), tr('Grande pagode')], bois = [tr('Sanctuaire'), tr('Bois sacré'), tr('Enclos sacré'), tr('Grand sanctuaire')];
+R.cultes = { maghreb: mosquee, andalou: mosquee, levant: mosquee, arabie: mosquee, egypte: mosquee, perse: mosquee, roum: mosquee, turkmene: mosquee, sahara: mosquee, sahel: [tr('Mosquée'), tr('Oratoire'), tr('Mosquée de banco'), tr('Grande Mosquée')],
+  inde: temple, sud_inde: temple, lanka: pagode, birmanie: pagode, tai: pagode, tibet: [tr('Monastère'), tr('Chörten'), tr('Monastère'), tr('Grand monastère')], steppe: [tr('Sanctuaire'), tr('Autel du Ciel'), tr('Sanctuaire'), tr('Grand sanctuaire')],
+  chine: [tr('Temple'), tr('Petit temple'), tr('Temple'), tr('Grande pagode')], jurchen: [tr('Temple'), tr('Petit temple'), tr('Temple'), tr('Grande pagode')], viet: [tr('Pagode'), tr('Petite pagode'), tr('Pagode'), tr('Grande pagode')], coree: [tr('Temple'), tr('Ermitage'), tr('Temple'), tr('Grande pagode')],
+  japon: [tr('Sanctuaire'), tr('Sanctuaire shintô'), tr('Temple'), tr('Grande pagode')], aino: [tr('Autel'), tr('Autel des kamuy'), tr('Enclos sacré'), tr('Grand autel')], guinee: [tr('Sanctuaire'), tr('Bois sacré'), tr('Autel des ancêtres'), tr('Grand sanctuaire')], foret: [tr('Sanctuaire'), tr('Bois sacré'), tr('Autel des ancêtres'), tr('Grand sanctuaire')],
+  nordique: [tr('Église'), tr('Chapelle de bois'), tr('Église en bois debout'), tr('Cathédrale')], rus: [tr('Église'), tr('Chapelle de bois'), tr('Église de bois'), tr('Cathédrale')], finnois: bois, eston: bois, baltes: bois, sami: bois };
 P.workName = function (b, k, l) { const c = k === 'eglise' && (R.cultes[this.pays(b.i)] || R.cultes[b.cul]); return c ? c[l] : l ? R.works[k].lv[l - 1] : R.works[k].name; };
 
 /* ---------- Noms de lieux : par culture, puis par pays ---------- */

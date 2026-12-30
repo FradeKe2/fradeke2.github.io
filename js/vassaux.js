@@ -4,15 +4,15 @@
    Un domaine n'a que deux étages : le vassal d'un vassal est libre. */
 (function (root) {
 'use strict';
-const { Game, R } = root.Feodalis, P = Game.prototype;
+const { Game, R } = root.Feodalis, P = Game.prototype, { tr, nom, num } = root.FeodalisLangue;
 
 /* tribute : part de l'or versée. service : part des hommes due. ward : pertes de qui l'attaque chez lui. fort : prix de ses châteaux.
    wait, cost : délai et prix de l'annexion. hold : tant que le suzerain est tant de fois plus fort, même un mécontent se tient tranquille.
    drift : ce que son humeur gagne ou perd toutes les dix secondes. trust : humeur qu'il faut pour accepter ce lien */
 Object.assign(R, { maxVassals: 5,
   liens: {
-    tribut: { name: 'Tributaire', tribute: 0.30, service: 0.05, ward: 1, fort: 1, wait: 1500, cost: 0.8, hold: 2.2, drift: -0.45, trust: -75 },
-    marche: { name: 'Marche', tribute: 0.10, service: 0.30, ward: 1.2, fort: 0.6, wait: 3600, cost: 1.5, hold: 3, drift: 0.25, trust: -30 } },
+    tribut: { name: tr('Tributaire'), tribute: 0.30, service: 0.05, ward: 1, fort: 1, wait: 1500, cost: 0.8, hold: 2.2, drift: -0.45, trust: -75 },
+    marche: { name: tr('Marche##vassal'), tribute: 0.10, service: 0.30, ward: 1.2, fort: 0.6, wait: 3600, cost: 1.5, hold: 3, drift: 0.25, trust: -30 } },
   lienWait: 2400, lienMood: { marche: 10, tribut: -25 }, // changer de lien : délai entre deux changements, humeur selon le sens
   levy: 0.4, levyWait: 2400, levyMood: -20,              // l'aide extraordinaire : part du trésor, délai, rancune
   patience: 300, sulk: -6 });                            // un vassal attaqué attend trente secondes, puis en veut à son maître
@@ -42,31 +42,31 @@ P.sweep = function () { const ps = this.players; this.attacks = this.attacks.fil
 P.vassalAnswer = function (from, to, lien = 'tribut') {
   const A = this.players[from], B = this.players[to], q = this.power(A) / Math.max(1, this.power(B)), need = B.kind === 'minor' ? 2.5 : 4 + Math.round(this.zeal(to, from) * 8) / 2;
   if (B.kind === 'human') return [false, ''];
-  if (B.suz) return [false, B.suz === from ? 'Nous vous servons déjà.' : 'Nous servons déjà ' + this.players[B.suz].name + '.'];
-  if (A.suz) return [false, 'Un vassal ne peut exiger l’hommage.'];
-  if (A.traitor > this.tick) return [false, 'Jamais nous ne plierons devant un parjure.'];
-  if (this.vassals(from).length >= R.maxVassals) return [false, `Un suzerain ne peut tenir plus de ${R.maxVassals} vassaux. Annexez-en un d’abord.`];
-  if (!this.borders(from, to) && !this.hostile(from, to)) return [false, 'Vos terres sont trop loin des nôtres.'];
-  if (q < need) return [false, `Il faudrait ${need.toLocaleString('fr')} fois nos forces (vous : ${q.toFixed(1).replace('.', ',')}).`];
-  if (A.cells < B.cells * 1.5) return [false, 'Votre domaine n’est pas assez vaste.'];
-  if (lien === 'marche' && this.r(to, from) < R.liens.marche.trust) return [false, 'Payer, s’il le faut. Mourir pour vous, jamais. Un présent aiderait.'];
-  if (this.r(to, from) < R.liens.tribut.trust && q < need * 2) return [false, 'Plutôt mourir. Vous nous avez trop offensés.'];
-  return [true, lien === 'marche' ? 'Nous garderons vos frontières, et marcherons avec vous.' : 'Nous mettons nos mains dans les vôtres.'];
+  if (B.suz) return [false, B.suz === from ? tr('Nous vous servons déjà.') : tr`Nous servons déjà ${nom(this.players[B.suz].name)}.`];
+  if (A.suz) return [false, tr('Un vassal ne peut exiger l’hommage.')];
+  if (A.traitor > this.tick) return [false, tr('Jamais nous ne plierons devant un parjure.')];
+  if (this.vassals(from).length >= R.maxVassals) return [false, tr`Un suzerain ne peut tenir plus de ${R.maxVassals} vassaux. Annexez-en un d’abord.`];
+  if (!this.borders(from, to) && !this.hostile(from, to)) return [false, tr('Vos terres sont trop loin des nôtres.')];
+  if (q < need) return [false, tr`Il faudrait ${num(need, 1)} fois nos forces (vous : ${num(q, 1, 1)}).`];
+  if (A.cells < B.cells * 1.5) return [false, tr('Votre domaine n’est pas assez vaste.')];
+  if (lien === 'marche' && this.r(to, from) < R.liens.marche.trust) return [false, tr('Payer, s’il le faut. Mourir pour vous, jamais. Un présent aiderait.')];
+  if (this.r(to, from) < R.liens.tribut.trust && q < need * 2) return [false, tr('Plutôt mourir. Vous nous avez trop offensés.')];
+  return [true, lien === 'marche' ? tr('Nous garderons vos frontières, et marcherons avec vous.') : tr('Nous mettons nos mains dans les vôtres.')];
 };
 P.demandVassal = function (from, to, lien = 'tribut') { const r = this.vassalAnswer(from, to, lien); if (r[0]) this.swear(to, from, lien); else this.mood(to, from, -8); return r; };
 /* v se met sous la protection de s */
 P.homageAnswer = function (v, s, lien = 'tribut') {
   const V = this.players[v], S = this.players[s], foe = this.attacks.filter(a => a.to === v && a.from !== s).sort((a, b) => b.troops - a.troops)[0], C = foe && this.players[this.lord(foe.from)], say = t => [false, t];
-  if (V.suz) return say('Vous avez déjà un suzerain.');
-  if (S.suz) return say(`Je sers moi-même ${this.players[S.suz].name}.`);
-  if (V.traitor > this.tick) return say('Je ne veux pas d’un parjure à ma table.');
-  if (this.vassals(s).length >= R.maxVassals) return say('J’ai déjà plus de vassaux que je n’en peux protéger.');
-  if (!this.borders(v, s) && !this.hostile(v, s)) return say('Vos terres sont trop loin des miennes.');
-  if (this.power(S) < this.power(V) * 1.3 || S.cells < V.cells * 1.1) return say('Vous êtes trop puissant pour me servir.');
-  if (this.r(s, v) < -60) return say('Vos offenses sont trop fraîches.');
-  if (C && C.id !== s && this.host(C.id) > this.host(s) * 1.8) return say(`Je ne peux rien contre ${C.name}.`);
-  if (C && C.id !== s && this.allied(s, C.id) && this.r(s, C.id) > this.r(s, v) + 25) return say(`${C.name} est mon ami. Je ne le combattrai pas pour vous.`);
-  return [true, 'Relevez-vous. Vos ennemis sont désormais les miens.'];
+  if (V.suz) return say(tr('Vous avez déjà un suzerain.'));
+  if (S.suz) return say(tr`Je sers moi-même ${nom(this.players[S.suz].name)}.`);
+  if (V.traitor > this.tick) return say(tr('Je ne veux pas d’un parjure à ma table.'));
+  if (this.vassals(s).length >= R.maxVassals) return say(tr('J’ai déjà plus de vassaux que je n’en peux protéger.'));
+  if (!this.borders(v, s) && !this.hostile(v, s)) return say(tr('Vos terres sont trop loin des miennes.'));
+  if (this.power(S) < this.power(V) * 1.3 || S.cells < V.cells * 1.1) return say(tr('Vous êtes trop puissant pour me servir.'));
+  if (this.r(s, v) < -60) return say(tr('Vos offenses sont trop fraîches.'));
+  if (C && C.id !== s && this.host(C.id) > this.host(s) * 1.8) return say(tr`Je ne peux rien contre ${nom(C.name)}.`);
+  if (C && C.id !== s && this.allied(s, C.id) && this.r(s, C.id) > this.r(s, v) + 25) return say(tr`${nom(C.name)} est mon ami. Je ne le combattrai pas pour vous.`);
+  return [true, tr('Relevez-vous. Vos ennemis sont désormais les miens.')];
 };
 P.offerHomage = function (v, s, lien = 'tribut') {
   if (this.players[s].kind === 'human') { if (!this.events.some(e => e.type === 'hommage' && e.a === v && this.tick - e.t < 900)) this.ev('hommage', { a: v, b: s, lien }); return [false, '']; }
@@ -82,7 +82,7 @@ P.renounce = function (v) { const N = this.N; for (let q = 1; q < N; q++) this.p
 P.free = function (s, v) { if (this.players[v].suz !== s) return; this.unbind(v); this.mood(v, s, 30); this.sweep(); };
 /* L'indépendance se paie d'une guerre. Une marche qui se retourne frappe aussitôt, et entraîne les autres mécontents. */
 P.secede = function (v) {
-  const V = this.players[v], s = V.suz, N = this.N, l = V.lien; if (!s) return 'Vous ne servez personne.'; this.unbind(v); this.unpact(v, s);
+  const V = this.players[v], s = V.suz, N = this.N, l = V.lien; if (!s) return tr('Vous ne servez personne.'); this.unbind(v); this.unpact(v, s);
   this.quarrel(v, s); this.arm(v, s); this.mood(s, v, -60); this.mood(v, s, -20); this.ev('revolte', { a: v, b: s, lien: l }); if (this.reign && this.reign.id === s) this.reign.rebel = v; this.sweep(); if (l !== 'marche') return null;
   for (const q of this.vassals(s)) if (q.kind !== 'human' && this.r(q.id, s) < -35 && this.rnd() < 0.6) this.secede(q.id);
   if (V.kind !== 'human') { V.think = Math.max(V.think, this.tick + 30); this.attack(v, s, V.pop * 0.5); } return null;
@@ -91,7 +91,7 @@ P.secede = function (v) {
 /* ---------- Ce que le suzerain peut exiger. why : '' si c'est possible, 'attente' (encore wait tours), 'or', ou une phrase ---------- */
 P.lienInfo = function (s, v, lien) {
   const V = this.players[v], wait = Math.max(0, Math.ceil(V.lienT + R.lienWait / this.pace - this.tick)) || 0;
-  return { wait, why: V.suz !== s ? 'Il ne vous sert pas.' : V.lien === lien ? 'C’est déjà son lien.' : wait ? 'attente' : lien === 'marche' && this.r(v, s) < R.liens.marche.trust ? 'Il ne vous aime pas assez pour se battre à vos côtés.' : '' };
+  return { wait, why: V.suz !== s ? tr('Il ne vous sert pas.') : V.lien === lien ? tr('C’est déjà son lien.') : wait ? 'attente' : lien === 'marche' && this.r(v, s) < R.liens.marche.trust ? tr('Il ne vous aime pas assez pour se battre à vos côtés.') : '' };
 };
 P.setLien = function (s, v, lien) {
   const o = this.lienInfo(s, v, lien), V = this.players[v]; if (o.why) return o.why; V.lien = lien; V.lienT = this.tick; if (lien === 'marche') { this.renounce(v); this.sweep(); }
@@ -99,13 +99,13 @@ P.setLien = function (s, v, lien) {
 };
 P.levyInfo = function (s, v) {
   const V = this.players[v], gold = Math.floor(V.gold * R.levy), wait = Math.max(0, Math.ceil((V.levyT ?? V.since) + R.levyWait / this.pace - this.tick));
-  return { gold, wait, why: V.suz !== s ? 'Il ne vous sert pas.' : V.lien !== 'tribut' ? 'Une marche doit ses hommes, pas son trésor.' : wait ? 'attente' : gold < 30 ? 'Son trésor est vide.' : '' };
+  return { gold, wait, why: V.suz !== s ? tr('Il ne vous sert pas.') : V.lien !== 'tribut' ? tr('Une marche doit ses hommes, pas son trésor.') : wait ? 'attente' : gold < 30 ? tr('Son trésor est vide.') : '' };
 };
 P.levy = function (s, v) { const o = this.levyInfo(s, v), V = this.players[v]; if (o.why) return o.why; V.gold -= o.gold; this.players[s].gold += o.gold; V.levyT = this.tick; this.mood(v, s, R.levyMood); this.ev('levee', { a: s, b: v, g: o.gold }); return null; };
 P.annexCost = function (v) { const V = this.players[v], L = R.liens[V.lien] || R.liens.tribut; return Math.round((250 + V.cells * 0.05 + V.pop * 0.06) * L.cost / 10) * 10; };
 P.annexInfo = function (s, v) {
   const V = this.players[v], L = R.liens[V.lien] || R.liens.tribut, cost = this.annexCost(v), wait = Math.max(0, Math.ceil(V.since + L.wait / this.pace - this.tick));
-  return { cost, wait, why: V.suz !== s ? 'Il ne vous sert pas.' : V.kind === 'human' ? 'Il ne se laissera pas annexer.' : wait ? 'attente' : V.lien === 'marche' && this.r(v, s) < 0 ? 'Une marche ne se livre qu’à un suzerain qu’elle aime.' : this.players[s].gold < cost ? 'or' : '' };
+  return { cost, wait, why: V.suz !== s ? tr('Il ne vous sert pas.') : V.kind === 'human' ? tr('Il ne se laissera pas annexer.') : wait ? 'attente' : V.lien === 'marche' && this.r(v, s) < 0 ? tr('Une marche ne se livre qu’à un suzerain qu’elle aime.') : this.players[s].gold < cost ? 'or' : '' };
 };
 P.annex = function (s, v) {
   const S = this.players[s], V = this.players[v], o = this.annexInfo(s, v); if (o.why) return false; S.gold -= o.cost; S.pop += V.pop * 0.6; for (let i = 0; i < this.n; i++) if (this.owner[i] === v) this.take(i, s);
@@ -177,9 +177,9 @@ P.relief = function (s, v, c, n) {
 };
 /* Voler au secours d'un vassal, sur ordre du joueur : [vrai, hommes, chemin] ou [faux, raison] */
 P.defend = function (s, v, c, n) {
-  const V = this.players[v], C = this.players[c]; if (V.suz !== s || !V.alive) return [false, 'Il ne vous sert plus.']; if (!C || !C.alive || this.lord(c) === s) return [false, 'Cette guerre est finie.'];
-  if (this.truce(s, c)) return [false, 'La Trêve de Dieu tient encore.']; if (n < 10) return [false, 'Trop peu d’hommes. Laissez votre population grandir.'];
-  this.join(s, v, c); const r = this.relief(s, v, c, n); return r ? [true, ...r] : [false, 'Aucun chemin vers l’ennemi, ni par la terre ni par la mer.'];
+  const V = this.players[v], C = this.players[c]; if (V.suz !== s || !V.alive) return [false, tr('Il ne vous sert plus.')]; if (!C || !C.alive || this.lord(c) === s) return [false, tr('Cette guerre est finie.')];
+  if (this.truce(s, c)) return [false, tr('La Trêve de Dieu tient encore.')]; if (n < 10) return [false, tr('Trop peu d’hommes. Laissez votre population grandir.')];
+  this.join(s, v, c); const r = this.relief(s, v, c, n); return r ? [true, ...r] : [false, tr('Aucun chemin vers l’ennemi, ni par la terre ni par la mer.')];
 };
 /* L'ordinateur suzerain envoie ses hommes, par vagues, à la mesure du danger et de ses forces */
 P.succour = function (p) {

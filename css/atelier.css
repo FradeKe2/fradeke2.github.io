@@ -1,0 +1,32 @@
+/* Féodalis — l'atelier d'emblème */
+#grandEcu{position:relative;display:block;line-height:0}#grandEcu canvas{width:124px;height:auto;filter:drop-shadow(0 5px 8px rgba(0,0,0,.7));transition:transform .15s}#grandEcu:hover canvas{transform:scale(1.04)}
+#embleme{margin-top:14px}#embleme .btn{flex:1 1 auto}#embleme #composer{flex-grow:3}
+.pose{animation:poser .32s ease-out}@keyframes poser{from{transform:scale(.86) rotate(-3deg)}60%{transform:scale(1.05) rotate(1deg)}}
+
+.fenetre:has(.atelier){width:min(980px,100%)}.fenetre>.cadre:has(.atelier){display:flex;flex-direction:column;overflow:hidden}.fenetre>.cadre:has(.atelier)>*{flex:none}
+.fenetre>.cadre>.atelier{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:262px 1fr;grid-template-rows:minmax(0,1fr);gap:0 30px}.fenetre:has(.atelier) .btns{margin-top:12px}.fenetre:has(.atelier) .btns .btn{min-width:190px}
+.at-vue{text-align:center;align-self:center}.at-ecu{width:250px;height:auto;margin:0 auto;filter:drop-shadow(0 9px 12px rgba(50,25,8,.6))}
+.at-dit b{display:block;margin-top:12px;font:400 32px/1 var(--titre);color:#6f1a15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.at-dit p{margin-top:5px;font:italic 400 18px/1.15 var(--texte);min-height:21px}
+.at-actes{display:flex;gap:6px;justify-content:center;margin-top:13px}.at-actes .btn{font-size:19px;border-width:9px 12px}
+.at-choix{position:relative;display:flex;flex-direction:column;min-height:0}.at-onglets{display:flex;gap:4px;border-bottom:2px solid var(--or2)}
+.at-onglets button{flex:1;min-height:46px;padding:0 6px;font:400 23px/1 var(--titre);color:#4f3217;border-radius:7px 7px 0 0;background:rgba(120,75,30,.13)}.at-onglets button:hover{color:#3a2110;background:rgba(120,75,30,.24)}.at-onglets button[aria-selected=true]{color:#ffe9b8;background:linear-gradient(#a5382e,#7a1f19);text-shadow:0 1px 2px #000}
+.at-page{flex:0 1 auto;height:min(574px,calc(100dvh - 310px));overflow-y:auto;padding:0 8px 8px 4px;scrollbar-width:thin;scrollbar-color:#a87b34 transparent}
+.at-choix::after{content:"";position:absolute;left:0;right:0;bottom:0;height:26px;pointer-events:none;opacity:0;transition:opacity .15s;background:linear-gradient(transparent,rgba(90,50,18,.42));clip-path:polygon(0 0,100% 0,100% 100%,calc(50% + 11px) 100%,50% calc(100% - 9px),calc(50% - 11px) 100%,0 100%)}.at-choix.suite::after{opacity:1}
+.at-page h3{margin:13px 0 7px;font:700 18px/1 var(--texte);color:#4a2c14}.at-page h3 em{margin-left:7px;font:italic 400 18px/1 var(--texte);color:#7d1f1a}
+.at-grille{display:grid;grid-template-columns:repeat(8,1fr);gap:4px}.at-grille.large{grid-template-columns:repeat(6,1fr);gap:6px}
+.at-grille button{position:relative;padding:4px;border-radius:8px;border:2px solid transparent}.at-grille canvas{width:100%;height:auto;filter:drop-shadow(0 2px 2px rgba(50,25,8,.45))}.at-grille button:hover:not(:disabled):not([aria-pressed=true]){background:rgba(120,75,30,.17)}.at-grille button[aria-pressed=true]{border-color:#a5302a;background:rgba(255,236,180,.75);box-shadow:0 0 10px rgba(165,48,42,.35)}
+.at-grille.large span{display:block;margin-top:3px;font:400 17px/1.1 var(--texte);color:#4a2c14}.at-grille.large [aria-pressed=true] span{color:#7d1f1a;font-weight:700}
+.at-teintes{display:grid;grid-template-columns:repeat(12,1fr);gap:6px;padding:2px}.at-teintes.champ{grid-template-columns:repeat(16,1fr)}
+.at-teintes button{aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 34% 28%,rgba(255,250,225,.5),transparent 42%),var(--c);box-shadow:0 0 0 2px #2a180c,0 0 0 3.5px #a87b34,inset 0 -4px 6px rgba(0,0,0,.3)}.at-teintes button:hover:not(:disabled){filter:brightness(1.12)}.at-teintes button[aria-pressed=true]{box-shadow:0 0 0 2px #2a180c,0 0 0 5px #c22f25,0 0 10px rgba(165,48,42,.7)}
+.at-teintes .auto{background:linear-gradient(135deg,var(--c) 49%,#f6e6bd 51%)}
+.rien{opacity:.36}.rien button{cursor:default}
+.atelier :focus-visible,.fenetre:has(.atelier) .btns :focus-visible{outline:3px solid #2a5590;outline-offset:2px}
+
+@media (max-width:860px){
+ #grandEcu canvas{width:96px}#embleme{margin-top:12px;gap:6px}#embleme .btn{font-size:18px;border-width:9px 10px}
+ #modal:has(.atelier){padding:4px}#modal:has(.atelier) h2{font-size:30px;margin:0 0 6px;padding-bottom:0;background:none}.fenetre:has(.atelier){padding-top:24px;height:100%}.fenetre>.cadre:has(.atelier){max-height:none;padding:8px 2px 2px}
+ .faite:has(+.cadre .atelier){width:140px;height:35px;margin-left:-70px}
+ .fenetre>.cadre>.atelier{display:flex;flex-direction:column;gap:8px}.at-vue{flex:none;display:grid;grid-template-columns:118px 1fr;gap:12px;align-items:center;align-self:stretch;text-align:left}.at-ecu{width:118px}.at-dit b{margin:0;font-size:26px}.at-dit p{font-size:16.5px;margin-top:3px}.at-actes{margin-top:8px;justify-content:flex-start;gap:4px}.at-actes .btn{font-size:17px;border-width:9px 8px}
+ .at-choix{flex:1}.at-onglets button{font-size:20px;min-height:44px}.at-page{height:auto;flex:1 1 0;min-height:0;padding:0 4px 6px 2px}.at-page h3{margin:11px 0 6px;font-size:17px}.at-page h3 em{font-size:16.5px}
+ .at-grille{grid-template-columns:repeat(6,1fr);gap:2px}.at-grille.large{grid-template-columns:repeat(3,1fr)}.at-grille.cinq{grid-template-columns:repeat(5,1fr)}.at-grille.large span{font-size:16px}.at-grille button{padding:3px}.at-teintes{grid-template-columns:repeat(6,1fr);gap:7px 9px;padding:3px}.at-teintes.champ{grid-template-columns:repeat(8,1fr);gap:7px}.at-teintes button{aspect-ratio:auto;height:38px;border-radius:19px}.at-teintes.champ button{height:36px}
+ .fenetre:has(.atelier) .btns{margin-top:6px}.fenetre:has(.atelier) .btns .btn{width:100%}}

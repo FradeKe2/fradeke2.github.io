@@ -1,8 +1,10 @@
 # Féodalis
 
-Jeu de conquête médiéval en temps réel, en français, sur douze vraies cartes du monde vers 1180. Fondez un royaume, faites grandir vos villes, assiégez vos rivaux, tenez vos vassaux.
+A free real-time medieval conquest game that runs in your browser, on twelve real maps of the world around 1180. Found a kingdom, grow your towns, besiege your rivals, hold your vassals. In English, French, Spanish, Portuguese and German.
 
-**Jouer** : https://fradeke2.github.io/
+**Play**: https://fradeke2.github.io/
+
+*Jeu de conquête médiéval en temps réel, gratuit, dans le navigateur. En anglais, français, espagnol, portugais et allemand.*
 
 ![Aperçu du jeu](img/apercu.jpg)
 
