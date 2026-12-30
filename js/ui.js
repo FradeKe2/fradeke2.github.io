@@ -579,15 +579,27 @@ let fight = 0; function ears() {
 }
 
 /* ---------- Boucle ---------- */
-let t0 = performance.now(), slow = 0, labT = 0, feuT = 0;
+let t0 = performance.now(), labT = 0, feuT = 0;
+/* L'allure. Un écran de téléphone à 120 images par seconde ferait chauffer l'appareil pour rien : on en peint une sur deux.
+   Si la cadence reste sous 43 images par seconde et que le processeur n'y est pour rien, on réduit l'image d'un cran ; si cela n'apporte rien, on la rétablit. */
+const tactile = matchMedia('(pointer:coarse)').matches, allure = { n: 0, s: 0, cpu: 0, pas: 0, essai: null, repos: 0, recul: 30, ips: 0, ms: 0 };
+/* Adresse suivie de ?perf : un petit relevé à l'écran, pour savoir ce qui peine sur un appareil donné */
+const mesure = /[?&]perf\b/.test(location.search) && (() => { const e = document.body.appendChild(document.createElement('pre')); e.style.cssText = 'position:fixed;left:4px;bottom:4px;z-index:99;margin:0;padding:4px 6px;font:11px/1.3 monospace;background:#000a;color:#ffe9b0;pointer-events:none'; const D = []; let u = 0, l = 0, carte = '';
+  return (now, cpu) => { D.push([now - l, cpu]); l = now; if (now - u < 1000) return; u = now; if (!carte) { const G = rd.gl, x = G.getExtension('WEBGL_debug_renderer_info'); carte = G.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : G.RENDERER); } const T = D.map(d => d[0]).sort((a, b) => a - b), m = T.reduce((a, b) => a + b, 0) / T.length, c = D.reduce((a, d) => a + d[1], 0) / D.length, p = Math.max(...D.map(d => d[1])); D.length = 0; e.textContent = `${(1000 / m).toFixed(0)} fps  max ${T[T.length - 1].toFixed(0)} ms\ncpu ${c.toFixed(1)} / ${p.toFixed(0)} ms\n${rd.cv.width}x${rd.cv.height} x${rd.scale.toFixed(2)} 1/${rd.tranches}\nz ${rd.cam.z.toFixed(1)}  t ${g.tick}\n${carte}`; }; })();
+function cadence(raw, cpu) {
+  const a = allure; if (raw > 400 || document.hidden) { a.n = a.s = a.cpu = 0; return; } a.n++; a.s += raw; a.cpu += cpu; if (a.s < 2000 || a.n < 20) return; const m = a.s / a.n, c = a.cpu / a.n; a.n = a.s = a.cpu = 0; a.ips = 1000 / m; a.ms = c;
+  const taille = v => { rd.scale = v; rd.resize(); }, bas = () => rd.scale > 0.5; if (a.repos) { a.repos--; return; }
+  if (a.essai) { if (m < a.essai.m * 0.9) a.essai = null; else if (a.essai.k++ < 1 && bas()) { taille(rd.scale - 0.17); return; } else { taille(a.essai.v); a.essai = null; a.repos = a.recul; a.recul *= 6; return; } }
+  if (m > 23.5 && c < m * 0.6) { if (rd.tranches < 10) rd.tranches = 10; else if (bas()) { a.essai = { m, v: rd.scale, k: 0 }; taille(rd.scale - 0.17); } }
+}
 function frame(now) {
-  requestAnimationFrame(frame); const raw = now - t0, dt = Math.min(0.1, raw / 1000); t0 = now; if (!g) return;
-  const sp = mode === 'menu' ? 1 : mode === 'play' && $('modal').hidden ? speed : 0; acc = Math.min(acc + dt * sp * R.tps, 12); const s0 = performance.now(); while (acc >= 1 && performance.now() - s0 < 22) { g.step(); acc--; if (g.over) { if (mode === 'menu') { demo().catch(fail); g.goOn(); } break; } }
+  requestAnimationFrame(frame); if (tactile && now - t0 < 9.8) return; const debut = performance.now(), raw = now - t0, dt = Math.min(0.1, raw / 1000); t0 = now; if (!g) return;
+  const sp = mode === 'menu' ? 1 : mode === 'play' && $('modal').hidden ? speed : 0; acc = Math.min(acc + dt * sp * R.tps, 12); const s0 = performance.now(); while (acc >= 1 && performance.now() - s0 < 14) { g.step(); acc--; if (g.over) { if (mode === 'menu') { demo().catch(fail); g.goOn(); } break; } }
   if (held.size) { const v = 620 * dt / rd.cam.z, h = (...c) => c.some(k => held.has(k)); rd.goal = null; rd.cam.x += v * (h('KeyD', 'ArrowRight') - h('KeyA', 'ArrowLeft')); rd.cam.y += v * (h('KeyS', 'ArrowDown') - h('KeyW', 'ArrowUp')); rd.clamp(); }
-  if (raw > 34 && raw < 400 && !document.hidden) { if (++slow > 70 && rd.scale > 0.5) { rd.scale -= 0.17; rd.resize(); slow = 0; } } else slow = Math.max(0, slow - 0.6); // machine lente : on allège l'image, avant de peindre : redimensionner après effacerait la carte et montrerait un écran noir
   if (panel && panel.type === 'bld' && panel.b.ruin && !view.still && rd.vil.braises && now - feuT > 110) { feuT = now; rd.vil.braises($('panel').querySelector('.scene canvas'), now / 1000); }
   events(); if (now - labT > 700) { labT = now; rd.relabel(); } view.speed = sp; rd.frame(now, dt, view); if (mode === 'play') pointe();
   if (mode !== 'play') A.scene({ mode: 'menu', war: false }); if (mode === 'play') { if (now - uiT > 250) { uiT = now; hud(); proclame(); hover(); teach(); ears(); } if (now - savT > 25000) { savT = now; autosave(); } }
+  cadence(raw, performance.now() - debut); if (mesure) mesure(now, performance.now() - debut);
 }
 A.set({ music: prefs.music, fx: prefs.fx, amb: prefs.amb }); if (typeof prefs.arms === 'string') { prefs.arms = B.fixe(prefs.arms, prefs.name); save(); } /* réglage d'avant l'atelier */ prefs.arms = B.fixe(prefs.arms); if (!R.paces[prefs.pace]) prefs.pace = 1; if (!FEODALIS_INDEX.some(m => m.key === prefs.map)) prefs.map = 'france'; if (innerWidth < 860) { $('lb').hidden = true; $('lbT').setAttribute('aria-expanded', false); }
 try { rd = new Renderer($('map'), ov); menu(); demo().then(() => { boot(false); requestAnimationFrame(frame); }).catch(fail); } catch (e) { fail(e); }

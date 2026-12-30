@@ -152,12 +152,12 @@ class Game {
   scan(k) {
     const { w, h, owner, ter, riv, players } = this, N = this.N || players.length;
     if (!k) this.sv = { A: new Int32Array(N * N), sx: new Float64Array(N), sy: new Float64Array(N), sc: new Float64Array(N), box: players.map(() => [1e9, 1e9, -1, -1]) };
-    const S = this.sv; if (!S) return; const { A, sx, sy, sc, box } = S, add = (a, b) => { A[a * N + b]++; A[b * N + a]++; };
+    const S = this.sv; if (!S) return; const { A, sx, sy, sc, box } = S, cost = R.cost;
     for (let y = 1 + ((h - 2) * k / 20 | 0), e = 1 + ((h - 2) * (k + 1) / 20 | 0); y < e; y++) for (let x = 1, i = y * w + 1; x < w - 1; x++, i++) {
-      if (ter[i] < 2) continue; const a = owner[i];
-      if (a) { sx[a] += x; sy[a] += y; sc[a] += R.cost[ter[i]]; const b = box[a]; if (x < b[0]) b[0] = x; if (x > b[2]) b[2] = x; if (y < b[1]) b[1] = y; if (y > b[3]) b[3] = y; }
-      if (ter[i + 1] >= 2) { if (owner[i + 1] !== a) add(a, owner[i + 1]); } else if (riv[i + 1]) { const j = this.across(i, 1); if (j >= 0 && owner[j] !== a) add(a, owner[j]); }
-      if (ter[i + w] >= 2) { if (owner[i + w] !== a) add(a, owner[i + w]); } else if (riv[i + w]) { const j = this.across(i, w); if (j >= 0 && owner[j] !== a) add(a, owner[j]); }
+      const t = ter[i]; if (t < 2) continue; const a = owner[i], r = owner[i + 1], d = owner[i + w], tr = ter[i + 1], td = ter[i + w];
+      if (a) { sx[a] += x; sy[a] += y; sc[a] += cost[t]; if (r !== a || tr < 2 || owner[i - 1] !== a || ter[i - 1] < 2 || x === 1 || x === w - 2) { const b = box[a]; if (x < b[0]) b[0] = x; if (x > b[2]) b[2] = x; if (y < b[1]) b[1] = y; if (y > b[3]) b[3] = y; } } // l'étendue d'un royaume se lit aux deux bouts de chaque ligne
+      if (tr >= 2) { if (r !== a) { A[a * N + r]++; A[r * N + a]++; } } else if (riv[i + 1]) { const j = this.across(i, 1), o = j >= 0 ? owner[j] : a; if (o !== a) { A[a * N + o]++; A[o * N + a]++; } }
+      if (td >= 2) { if (d !== a) { A[a * N + d]++; A[d * N + a]++; } } else if (riv[i + w]) { const j = this.across(i, w), o = j >= 0 ? owner[j] : a; if (o !== a) { A[a * N + o]++; A[o * N + a]++; } }
     }
     if (k < 19) return; this.sv = null; this.adj = A;
     for (const p of players) if (p) { p.box = box[p.id]; if (p.cells) { p.cx = sx[p.id] / p.cells; p.cy = sy[p.id] / p.cells; p.rough = sc[p.id] / p.cells; } }
@@ -297,10 +297,13 @@ class Game {
     const T = bridge ? R.ford.bridge : R.ford.time * this.tempo(a.to, a.troops); a.ford.push({ i, j, x, y, b: !!bridge, t0: t, t1: t + T }); a.heap.push(t + T, j);
   }
   seed_(a, all) {
-    const P = this.players[a.base], { w, h, owner, ter } = this; let b = P.box, sx = 0, sy = 0, c = 0; const s = a.path && a.path[0], r = a.hw + 2;
+    const P = this.players[a.base], { w, h, owner, ter, riv, cut, nb } = this, base = a.base, to = a.to, via = a.via; let b = P.box, sx = 0, sy = 0, c = 0; const s = a.path && a.path[0], r = a.hw + 2;
     if (all) this.mark.fill(0); if (s && !all) b = [Math.max(b[0], s[0] - r | 0), Math.max(b[1], s[1] - r | 0), Math.min(b[2], s[0] + r | 0), Math.min(b[3], s[1] + r | 0)];
-    for (let y = Math.max(1, b[1]); y <= Math.min(h - 2, b[3]); y++) for (let x = Math.max(1, b[0]); x <= Math.min(w - 2, b[2]); x++) {
-      const i = y * w + x; if (owner[i] !== a.base || ter[i] < 2 || (!a.path && this.cut[i] && !a.cut)) continue; let edge = false; for (const d of this.nb) { const j = i + d; if (ter[j] >= 2 ? this.prey(a, owner[j]) : this.riv[j]) { edge = true; break; } } if (!edge) continue;
+    // une flèche ne regarde que ses abords : inutile de parcourir tout le royaume
+    if (s && all) { const m = a.hw + 6; let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1; for (const q of a.path) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); } b = [Math.max(b[0], Math.floor(x0 - m)), Math.max(b[1], Math.floor(y0 - m)), Math.min(b[2], Math.ceil(x1 + m)), Math.min(b[3], Math.ceil(y1 + m))]; }
+    const [n0, n1, n2, n3] = nb, X0 = Math.max(1, b[0]), X1 = Math.min(w - 2, b[2]), libre = !a.path && !a.cut, bord = j => { const o = owner[j]; return ter[j] >= 2 ? o === to || via && !o : riv[j]; };
+    for (let y = Math.max(1, b[1]), Y1 = Math.min(h - 2, b[3]); y <= Y1; y++) for (let x = X0, i = y * w + X0; x <= X1; x++, i++) {
+      if (owner[i] !== base || ter[i] < 2 || (libre && cut[i]) || !(bord(i + n0) || bord(i + n1) || bord(i + n2) || bord(i + n3))) continue;
       if (s && (all ? this.off(a, x + 0.5, y + 0.5) > a.hw + 4 : Math.hypot(x + 0.5 - s[0], y + 0.5 - s[1]) > r)) continue;
       const n = a.heap.size; this.spread(a, i, a.clock); if (a.heap.size > n) { sx += x; sy += y; c++; }
     }
