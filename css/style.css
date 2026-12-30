@@ -180,3 +180,4 @@ h1{margin:4px 0 0;text-align:center;font:700 clamp(64px,13vw,92px)/.95 "Unifrakt
 #diff small,#pace small,#maps p{word-spacing:.14em} /* les chiffres viennent d’une police, l’espace d’une autre, trop étroite */
 #go{flex:none}
 @media (max-width:420px){#diff button,#pace button{font-size:19px;padding:7px 1px}}
+#panel header:has(+.voir.tout) small{padding-right:104px}
