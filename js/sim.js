@@ -280,11 +280,12 @@ class Game {
   spread(a, i, t) {
     const { w, owner, ter, riv, mark } = this;
     for (const d of this.nb) {
-      let j = i + d, k = 1;
+      let j = i + d, k = 1, v = 1;
       if (ter[j] < 2) { if (riv[j]) this.wade(a, i, d, t); continue; } if (!this.prey(a, owner[j]) || mark[j] === a.id) continue; mark[j] = a.id; if (this.open(j)) { a.heap.push(t + 0.1 + this.rnd() * 0.15, j); continue; }
-      if (a.path) { const o = this.off(a, j % w + 0.5, ((j / w) | 0) + 0.5) - a.hw * this.sway(a); if (o > 0) k = Math.min(60, 1.6 * Math.exp(o * 0.3)); }
+      if (a.path) { const o = this.off(a, j % w + 0.5, ((j / w) | 0) + 0.5) - a.hw * this.sway(a); if (o > 0) k = Math.min(60, 1.6 * Math.exp(o * 0.3)); else if (a.pc) v = this.fonce(a, o + a.hw * this.sway(a)); }
       let own = 0; for (const e of this.nb) if (owner[j + e] === a.base) own++;
-      a.heap.push(t + R.cost[ter[j]] * k * (0.62 + this.rnd() * 0.76) * (own > 1 ? 0.72 : 1) / (owner[j] ? this.fort(j, owner[j])[1] / (this.cut[j] ? R.poche.speed : 1) : 1), j);
+      const F = owner[j] ? this.fort(j, owner[j])[1] : 1; if (F < 1) v = 1; // un fort arrête une percée
+      a.heap.push(t + R.cost[ter[j]] * k * (0.62 + this.rnd() * 0.76) * (own > 1 ? 0.72 : 1) / (F / (owner[j] && this.cut[j] ? R.poche.speed : 1) * v), j);
     }
   }
   /* Le front n'est jamais tiré au cordeau : il s'élargit et se resserre le long de la flèche */
@@ -314,7 +315,7 @@ class Game {
     if (a.to) { D = this.players[a.to]; if (!D.alive || this.allied(a.from, a.to)) { P.pop += a.troops; return false; } this.arm(a.from, a.to); }
     if (!a.path) L *= Math.max(0.3, Math.min(1, a.troops / Math.max(1, a.heap.size * 0.8))); // sans flèche, les hommes s'étirent sur toute la frontière
     if (a.cut) L *= 0.7; if (held) { a.tm = this.tick; if (a.end) { a.end = this.tick; return true; } } // la flèche est finie, mais le siège continue
-    a.clock += L / R.tps;
+    a.allure = L; this.enfonce(a, held); a.clock += L / R.tps;
     // la flèche est parcourue : on élargit un peu, puis les hommes qui restent rentrent
     if (a.path && a.u >= a.len - 2.5) { if (!a.end) a.end = this.tick; else if (this.tick - a.end > 220 / this.pace && !a.ford.some(f => f.t1 > a.clock)) { P.pop += a.troops; return false; } }
     // plus de passage devant la flèche (mer, alliés, terres prises par un autre) : on ne reste pas planté là
@@ -324,7 +325,7 @@ class Game {
       if (a.heap.k[0] > a.clock) break;
       const t = a.heap.k[0], i = a.heap.pop(); this.mark[i] = 0; const o = owner[i]; if (!this.prey(a, o)) continue;
       let ok = false; for (const d of nb) if (owner[i + d] === a.base && ter[i + d] >= 2) ok = true; const f = ok || !a.ford.length ? null : a.ford.find(f => f.j === i); if (!ok && (!f || owner[f.i] !== a.base)) continue; if (this.core[i] >= 0 && this.stands(a, i, o)) continue;
-      let loss = this.lossPer(a.from, o, a.troops, i) * (a.cut ? 1.25 : 1) * (this.open(i) ? 0.3 : 1); if (f && !f.b) { f.done = this.tick; loss += Math.min(a.troops * 0.5, 3 + a.troops * R.ford.loss * (o ? 1.6 : 1)); }
+      let loss = this.lossPer(a.from, o, a.troops, i) * (a.cut ? 1.25 : 1) * (this.open(i) ? 0.3 : 1) * (a.pc ? 1 - R.percee.loss * a.pc : 1); if (f && !f.b) { f.done = this.tick; loss += Math.min(a.troops * 0.5, 3 + a.troops * R.ford.loss * (o ? 1.6 : 1)); }
       if (a.troops < loss) { P.lost += a.troops; this.toll(a.from, o, 'f', a.troops); a.troops = 0; return false; }
       a.troops -= loss; P.lost += loss; this.toll(a.from, o, 'f', loss);
       if (o) { const E = this.players[o], dl = Math.min(E.pop, E.pop / Math.max(1, E.cells) * R.defLoss); E.pop -= dl; E.lost += dl; P.slain += dl; E.slain += loss; this.toll(o, a.from, 'f', dl); this.won(a.base, o, a.from); }
@@ -342,10 +343,10 @@ class Game {
     const L = this.attacks; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j]; if (!a.to || !b.to || (a.to !== b.from && a.to !== b.base) || (b.to !== a.from && b.to !== a.base)) continue; const d = Math.hypot(a.cx - b.cx, a.cy - b.cy); if (d > 10 + (this.reachOf(a) + this.reachOf(b)) * 0.7) continue; const m = Math.min(a.troops, b.troops, 4 + Math.min(a.troops, b.troops) * 0.09), A = this.players[a.from], B = this.players[b.from]; a.troops -= m; b.troops -= m; A.lost += m; B.lost += m; A.slain += m; B.slain += m; this.toll(a.from, b.from, 'f', m); this.toll(b.from, a.from, 'f', m); a.melee = b.melee = this.tick; }
   }
   fall(D, by) {
-    if (!D.alive) return; D.alive = false; this.unbind(D.id); if (by) { by.gold += D.gold * 0.6 + 100; by.kills++; } D.gold = 0; D.pop = 0; D.rank = this.players.filter(p => p && p.alive && p.kind !== 'minor').length + 1;
+    if (!D.alive) return; const s = D.suz; D.alive = false; this.unbind(D.id); if (by) { by.gold += D.gold * 0.6 + 100; by.kills++; } D.gold = 0; D.pop = 0; D.rank = this.players.filter(p => p && p.alive && p.kind !== 'minor').length + 1;
     for (const q of this.players) if (q && q.suz === D.id) this.unbind(q.id);
     this.attacks = this.attacks.filter(t => { if (t.to === D.id && t.from !== (by && by.id)) { this.players[t.from].pop += t.troops; return false; } return t.from !== D.id; }); this.ships = this.ships.filter(s => s.from !== D.id);
-    this.ev('chute', { a: by ? by.id : 0, b: D.id });
+    this.ev('chute', { a: by ? by.id : 0, b: D.id, s });
   }
 
   /* ---------- Mer ---------- */
@@ -356,28 +357,48 @@ class Game {
     while (h < t) { const i = Q[h++]; if (goal(i)) { const path = []; let j = i; while (j >= 0) { path.push(j); j = P[j]; } return path; } const x = i % w; for (const d of D8) { const j = i + d; if (j < 0 || j >= n || P[j] !== -2 || ter[j] !== 0) continue; const X = j % w; if (X - x > 1 || x - X > 1) continue; P[j] = i; Q[t++] = j; } }
     return null;
   }
-  shore(cx, cy, ok, rad = 60) { let best = null, bd = 1e9; for (let y = Math.max(1, cy - rad); y < Math.min(this.h - 1, cy + rad); y++) for (let x = Math.max(1, cx - rad); x < Math.min(this.w - 1, cx + rad); x++) { const i = y * this.w + x, d = (x - cx) ** 2 + (y - cy) ** 2; if (d < bd && this.ter[i] >= 2 && ok(this.owner[i]) && this.coastal(i)) { bd = d; best = i; } } return best; }
-  /* Route d'une flotte vers un rivage : le rivage allié le plus proche sert de départ */
+  /* La même recherche, d'une case à une autre, étalée sur plusieurs tours : certaines mers ont plus d'un million de cases, et tout chercher d'un trait figerait un petit téléphone.
+     Un octet par case : 0 terre, 1 mer, 2 départ, 3 à 10 d'où l'on vient. Même chemin que bfs. */
+  sonde(de, but) {
+    if (!this.eaux) { this.eaux = new Uint8Array(this.n); for (let i = 0; i < this.n; i++) if (this.ter[i] === 0) this.eaux[i] = 1; }
+    const C = this.eaux.slice(); C[de] = 2; return { C, A: [de], B: [], h: 0, but };
+  }
+  /* Rend le chemin, null s'il n'y en a pas, ou undefined s'il faut continuer plus tard */
+  vogue(S, cases) {
+    const { w, n } = this, { C, but } = S, D = [1, -1, w, -w, w + 1, w - 1, -w + 1, -w - 1], X = [1, -1, 0, 0, 1, -1, 1, -1]; let { A, B, h } = S;
+    while (C[but] < 2 && cases-- > 0) {
+      if (h === A.length) { if (!B.length) return null; const t = A; A = B; B = t; B.length = h = 0; }
+      const i = A[h++], x = i % w, bord = x === 0 || x === w - 1 || i < w || i >= n - w;
+      for (let k = 0; k < 8; k++) { const j = i + D[k]; if (C[j] !== 1 || bord && (j < 0 || j >= n || x + X[k] < 0 || x + X[k] >= w)) continue; C[j] = k + 3; B.push(j); }
+    }
+    if (C[but] < 2) { S.A = A; S.B = B; S.h = h; return undefined; }
+    const path = [but]; for (let j = but; C[j] !== 2;) { j -= D[C[j] - 3]; path.push(j); } return path;
+  }
+  shore(cx, cy, ok, rad = 60) { let best = null, bd = 1e9; for (let y = Math.max(1, cy - rad); y < Math.min(this.h - 1, cy + rad); y++) for (let x = Math.max(1, cx - rad); x < Math.min(this.w - 1, cx + rad); x++) { const i = y * this.w + x, d = (x - cx) ** 2 + (y - cy) ** 2; if (d < bd && this.ter[i] >= 2 && ok(this.owner[i], i) && this.coastal(i)) { bd = d; best = i; } } return best; }
+  /* Un rivage où débarquer : celui d'un autre, ou le nôtre s'il est coupé du royaume */
+  landable(from, o, i) { return o === from ? !!this.cut[i] : !this.allied(from, o); }
+  /* Route d'une flotte vers un rivage : notre rivage le plus proche, hors des poches coupées, sert de départ */
   fleetRoute(from, cx, cy) {
-    const i = this.shore(cx, cy, o => o !== from && !this.allied(from, o), 50); if (i == null) return null;
+    const i = this.shore(cx, cy, (o, k) => this.landable(from, o, k), 50); if (i == null) return null;
     const st = this.nb.map(d => i + d).filter(j => this.ter[j] === 0);
-    const path = this.bfs(st, j => { for (const d of this.nb) { const k = j + d; if (k >= 0 && k < this.n && this.owner[k] === from) return true; } return false; });
+    const path = this.bfs(st, j => { for (const d of this.nb) { const k = j + d; if (k >= 0 && k < this.n && this.owner[k] === from && !this.cut[k]) return true; } return false; });
     return path && { land: i, path, to: this.owner[i] };
   }
   hasPort(p) { return this.blds.some(b => b && b.type === 'ville' && b.owner === p && b.bld.port && !b.ruin); }
   fleet(from, cx, cy, troops, route) {
-    const P = this.players[from]; route = route || this.fleetRoute(from, cx, cy); if (!route) return 'route'; if (this.truce(from, this.owner[route.land])) return 'treve'; if (this.leash(from, this.owner[route.land])) return 'lien';
+    const P = this.players[from]; route = route || this.fleetRoute(from, cx, cy); if (!route) return 'route'; const but = this.owner[route.land]; if (but !== from) { if (this.truce(from, but)) return 'treve'; if (this.leash(from, but)) return 'lien'; }
     const port = this.hasPort(from); if (!port && P.gold < R.fleetGold) return 'or'; troops = Math.min(troops | 0, P.pop | 0); if (troops < 50) return 'troupes';
-    if (this.ships.filter(s => s.from === from).length >= 4) return 'max';
-    if (!port) P.gold -= R.fleetGold; P.pop -= troops; this.ships.push({ id: this.aid++, from, troops, path: route.path, land: route.land, p: 0, v: (port ? 0.8 : 0.5) * Math.sqrt(this.pace) });
-    if (route.to) { const f = !this.hostile(from, route.to); this.arm(from, route.to); if (f) { this.quarrel(from, route.to); this.comb(from); this.comb(route.to); this.mood(route.to, from, -30); this.ev('flotte', { a: from, b: route.to }); } }
+    if (!port) P.gold -= R.fleetGold; P.pop -= troops; this.ships.push({ id: this.aid++, from, troops, path: route.path, land: route.land, way: route.way, p: 0, v: (port ? 0.8 : 0.5) * Math.sqrt(this.pace) });
+    if (route.to && route.to !== from) { const f = !this.hostile(from, route.to); this.arm(from, route.to); if (f) { this.quarrel(from, route.to); this.comb(from); this.comb(route.to); this.mood(route.to, from, -30); this.ev('flotte', { a: from, b: route.to }); } }
     return null;
   }
+  ashore(s, i, o) { this.beach(s.from, i, s.path); this.ev('pied', { a: s.from, b: o === s.from ? 0 : o, i, n: Math.round(s.troops) }); }
   landShip(s) {
     const P = this.players[s.from], o = this.owner[s.land]; if (!P.alive) return;
-    if (o === s.from || this.allied(s.from, o)) { P.pop += s.troops; return; }
-    const cx = s.land % this.w, cy = (s.land / this.w) | 0; let t = s.troops * (1 - R.ford.loss * (o ? 1.6 : 1)); this.heads.push({ id: s.from, i: s.land, t: this.tick }); let near = 0; for (let y = cy - 4; y <= cy + 4 && !near; y++) for (let x = cx - 4; x <= cx + 4; x++) { const i = y * this.w + x; if ((x - cx) ** 2 + (y - cy) ** 2 <= 18 && this.ter[i] >= 2 && this.owner[i] === o && !this.stands(null, i, o)) { near = 1; break; } } // sous les murs d'un port, on prend pied au bord de l'eau
+    if (o === s.from || this.allied(s.from, o)) { P.pop += s.troops; if (o === s.from && this.cut[s.land]) this.ashore(s, s.land, o); return; }
+    const cx = s.land % this.w, cy = (s.land / this.w) | 0; let t = s.troops * (1 - R.ford.loss * (o ? 1.6 : 1)); let near = 0; for (let y = cy - 4; y <= cy + 4 && !near; y++) for (let x = cx - 4; x <= cx + 4; x++) { const i = y * this.w + x; if ((x - cx) ** 2 + (y - cy) ** 2 <= 18 && this.ter[i] >= 2 && this.owner[i] === o && !this.stands(null, i, o)) { near = 1; break; } } // sous les murs d'un port, on prend pied au bord de l'eau
     for (let y = cy - 4; y <= cy + 4; y++) for (let x = cx - 4; x <= cx + 4; x++) { if ((x - cx) ** 2 + (y - cy) ** 2 > 18) continue; const i = y * this.w + x; if (x < 1 || y < 1 || x >= this.w - 1 || y >= this.h - 1 || this.ter[i] < 2 || this.owner[i] !== o) continue; if (this.stands(null, i, o) && (near || (x - cx) ** 2 + (y - cy) ** 2 > 3 || this.bAt[i] >= 0)) continue; const l = this.lossPer(s.from, o, t, i); if (t < l) continue; t -= l; P.lost += l; if (o) { const D = this.players[o], x = Math.min(D.pop, l * 0.5); D.pop -= x; D.lost += x; P.slain += x; D.slain += l; this.toll(s.from, o, 'f', l); this.toll(o, s.from, 'f', x); this.won(s.from, o, s.from); } this.take(i, s.from); }
+    let pied = -1, pd = 1e9; for (let y = cy - 4; y <= cy + 4; y++) for (let x = cx - 4; x <= cx + 4; x++) { const i = y * this.w + x, d = (x - cx) ** 2 + (y - cy) ** 2; if (x > 0 && y > 0 && x < this.w - 1 && y < this.h - 1 && d < pd && this.owner[i] === s.from && this.ter[i] >= 2 && this.coastal(i)) { pd = d; pied = i; } } if (pied >= 0) this.ashore(s, pied, o);
     if (o && !this.players[o].cells) this.fall(this.players[o], P);
     if (t < 10) return; P.pop += t; this.adj[s.from * this.N + o] = Math.max(1, this.adj[s.from * this.N + o]); const s2 = s.path[Math.max(0, s.path.length - 14)], vx = cx - s2 % this.w, vy = cy - ((s2 / this.w) | 0), l = Math.hypot(vx, vy) || 1; this.attack(s.from, o, t, s.way && s.way.length > 1 ? s.way : [[cx + 0.5, cy + 0.5], [cx + vx / l * 34, cy + vy / l * 34]]);
   }
@@ -398,7 +419,7 @@ class Game {
     for (const p of ps) if (p && p.alive && !p.waiting) { p.pop = Math.max(0, p.pop + this.growthOf(p) / R.tps); p.gold += (p.inc || 0) / R.tps; }
     if (this.attacks.length) { const l = this.attacks, keep = []; for (const a of l) if (this.attacks.includes(a) && this.stepAttack(a)) keep.push(a); const live = new Set(this.attacks); this.attacks = keep.filter(a => live.has(a) && ps[a.from].alive).concat(this.attacks.filter(a => !l.includes(a))); }
     for (const s of this.ships) s.p += s.v; const arr = this.ships.filter(s => s.p >= s.path.length - 1); if (arr.length) { this.ships = this.ships.filter(s => s.p < s.path.length - 1); for (const s of arr) this.landShip(s); }
-    for (const s of this.traders) s.p += s.v; if (T % 5 === 0) { this.traders = this.traders.filter(s => s.p < s.path.length - 1 || this.berth(s)); this.trade(); }
+    this.pilote(); for (const s of this.traders) s.p += s.v; if (T % 5 === 0) { this.traders = this.traders.filter(s => s.p < s.path.length - 1 || this.berth(s)); this.trade(); }
     this.caravans(); this.roadworks(); if (T % 5 === 2 && this.attacks.length > 1) this.clash();
     if (T % 10 === 4) this.oaths();
     if (T % 5 === 3) this.sieges(); this.pockets(); if (T % 10 === 6) this.armistice();
@@ -412,7 +433,7 @@ class Game {
   }
   check() {
     for (const p of this.players) if (p && p.cells > (p.peak || 0)) p.peak = p.cells;
-    for (const p of this.players) if (p && p.alive && !p.waiting && !p.cells) this.fall(p, null);
+    for (const p of this.players) if (p && p.alive && !p.waiting && !p.cells) this.fall(p, null); this.crumbs();
     const h = this.players[1]; if (h && h.kind === 'human' && !h.waiting && !h.alive && !this.lostShown) { this.lostShown = true; this.ev('defaite', {}); }
     this.reigns(); this.audit();
   }
@@ -429,13 +450,13 @@ class Game {
   save() {
     const rle = []; let c = this.owner[0], n = 0; for (let i = 0; i < this.n; i++) if (this.owner[i] === c) n++; else { rle.push(c, n); c = this.owner[i]; n = 1; } rle.push(c, n);
     return { v: 3, key: this.map.key, opt: this.opt, seed: this.seed, tick: this.tick, aid: this.aid, players: this.players, rel: Array.from(this.rel, Math.round), pact: Array.from(this.pact), war: Array.from(this.war), blds: this.blds, owner: rle, lostShown: this.lostShown,
-      attacks: this.attacks.map(a => ({ from: a.from, base: a.base, to: a.to, troops: a.troops, sent: a.sent, path: a.path, len: a.len, via: a.via, xr: a.xr, hw: a.hw, u: a.u, end: a.end, cx: a.cx, cy: a.cy, won: a.won, t0: a.t0, sv: a.sv, cut: a.cut, tau: a.tau })), pokes: this.pokes.map(({ cells, ...q }) => q), feuds: [...this.feuds.values()], ...this.stow(), reign: this.reign, crowned: this.crowned, league: this.league, past: this.past, heads: this.heads, ships: this.ships, roads: this.roads, caras: this.caras, usedNames: this.usedNames };
+      attacks: this.attacks.map(a => ({ from: a.from, base: a.base, to: a.to, troops: a.troops, sent: a.sent, path: a.path, len: a.len, via: a.via, xr: a.xr, hw: a.hw, u: a.u, pc: a.pc, dit: a.dit, end: a.end, cx: a.cx, cy: a.cy, won: a.won, t0: a.t0, sv: a.sv, cut: a.cut, tau: a.tau })), pokes: this.pokes.map(({ cells, ...q }) => q), feuds: [...this.feuds.values()], ...this.stow(), reign: this.reign, crowned: this.crowned, league: this.league, past: this.past, heads: this.heads, perdus: this.perdus, ships: this.ships, roads: this.roads, caras: this.caras, usedNames: this.usedNames };
   }
   static load(map, s) {
     const g = new Game(map, s.opt); g.seed = s.seed; g.tick = s.tick; g.aid = s.aid; g.players = s.players; g.N = s.players.length; for (const p of g.players) if (p && p.suz) { p.lien = p.lien || 'tribut'; p.lienT = p.lienT || p.since || 0; } // anciennes parties : tout vassal était tributaire
     let i = 0; for (let k = 0; k < s.owner.length; k += 2) { g.owner.fill(s.owner[k], i, i + s.owner[k + 1]); i += s.owner[k + 1]; }
     g.rel = Float32Array.from(s.rel); g.pact = Int32Array.from(s.pact); g.war = Int32Array.from(s.war); g.blds = s.blds; g.bAt.fill(-1); g.blds.forEach((b, k) => { if (b) g.bAt[b.i] = k; });
-    g.lostShown = s.lostShown; g.events = []; g.ships = s.ships; g.roads = s.roads; g.caras = s.caras; g.usedNames = s.usedNames; g.traders = []; g.survey(); g.listBridges(); g.touch = []; g.listForts(); g.heads = s.heads || []; g.recut(s.pokes); for (const w of s.feuds || []) g.feuds.set(g.pair(w.a, w.b), w); g.unstow(s); g.reign = s.reign || null; g.crowned = s.crowned || null; g.league = s.league || null; g.past = s.past || g.past; for (const p of g.players) if (p && p.alive) { const inc = p.inc; g.recalc(p); p.inc = inc; }
+    g.lostShown = s.lostShown; g.events = []; g.ships = s.ships; g.roads = s.roads; g.caras = s.caras; g.usedNames = s.usedNames; g.traders = []; g.survey(); g.listBridges(); g.touch = []; g.listForts(); g.heads = s.heads || []; g.perdus = s.perdus || []; g.recut(s.pokes); for (const w of s.feuds || []) g.feuds.set(g.pair(w.a, w.b), w); g.unstow(s); g.reign = s.reign || null; g.crowned = s.crowned || null; g.league = s.league || null; g.past = s.past || g.past; for (const p of g.players) if (p && p.alive) { const inc = p.inc; g.recalc(p); p.inc = inc; }
     for (const b of g.blds) if (b && b.type === 'ville' && b.owner && b.why) b.why = g.whys(b);
     g.attacks = []; for (const a of s.attacks) { const t = Object.assign({ id: g.aid++, heap: new Heap(), clock: 0, ford: [], base: a.from }, a); g.seed_(t, 1); if (t.heap.size) g.attacks.push(t); else g.players[a.from].pop += a.troops; }
     return g;

@@ -500,7 +500,7 @@ class Villages {
   }
   /* Prairie, sable ou neige sous les images de l'interface */
   meadow(P, se, cul, sea) {
-    const isl = STYLE[cul].isl, G = ramp(isl ? [[206, 184, 122], [216, 188, 124], [206, 176, 116], [198, 178, 130]][se] : [[142, 168, 82], [160, 172, 86], [184, 156, 88], [216, 220, 220]][se]), pale = mix(G[2], G[3], 0.5), herbe = mix(G[2], G[1], 0.55), E = ramp([62, 124, 146]), fleur = se < 1 ? [250, 236, 190] : null;
+    const isl = STYLE[cul].isl, G = ramp(STYLE[cul].vert ? [[136, 164, 78], [122, 154, 72], [142, 160, 78], [150, 162, 84]][se] : isl ? [[206, 184, 122], [216, 188, 124], [206, 176, 116], [198, 178, 130]][se] : [[142, 168, 82], [160, 172, 86], [184, 156, 88], [216, 220, 220]][se]), pale = mix(G[2], G[3], 0.5), herbe = mix(G[2], G[1], 0.55), E = ramp([62, 124, 146]), fleur = se < 1 ? [250, 236, 190] : null;
     for (let y = -P.oy; y < P.h - P.oy; y++) for (let x = -P.ox; x < P.w - P.ox; x++) { const n = hash(x, y, 3), s = soft(x / 9 + 50, y / 9 + 50, 4), w = sea && sea(x, y); if (w) { P.set(x, y, w > 1 ? tone(ramp([214, 198, 148]), 2) : hash(x >> 2, y, 6) < 0.07 ? mix(E[2], E[3], 0.6) : s > 0.6 ? E[2] : mix(E[2], E[1], 0.35)); continue; } P.set(x, y, s > 0.62 ? pale : G[2]); if (hash(x, y - 1, 3) < 0.014 || n < 0.014 || hash(x - 1, y - 1, 3) < 0.014) P.set(x, y, herbe); else if (fleur && !isl && n > 0.995) P.set(x, y, fleur); }
   }
   /* Un tableau de pixels sur un canevas, agrandi sans flou */

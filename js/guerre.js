@@ -13,11 +13,11 @@ R.siege = { core: [1.6, 2.6, 3.6, 4.6, 5.6], time: [2, 4, 12, 24, 46], part: [0.
    realm : plus un royaume a de villes, plus ses chantiers coûtent */
 R.ruine = { fire: [40, 60], time: [28, 8], cost: { base: 80, folk: 0.12, work: 70, realm: 0.05 }, back: 0.5 };
 /* Poche coupée de son royaume. max : au-delà, une terre se suffit à elle-même. time : secondes avant la reddition d'une petite poche */
-R.poche = { max: 20000, crumb: 12, free: 420, time: 90, big: 1500, loss: 0.6, speed: 1.5, quai: 180, budget: 9000 };
+R.poche = { max: 70000, lent: 2.6, crumb: 12, free: 420, time: 90, big: 1500, loss: 0.6, speed: 1.5, budget: 9000 };
 
 P.warSetup = function () {
   this.core = new Int16Array(this.n).fill(-1); this.coreOf = []; this.pid = new Uint16Array(this.n); this.cut = new Uint8Array(this.n);
-  this.pokes = []; this.pk = new Map(); this.uid = 0; this.heads = []; this.combs = []; this.probe = null; this.seen = null; this.feuds = new Map();
+  this.pokes = []; this.pk = new Map(); this.uid = 0; this.heads = []; this.perdus = []; this.combs = []; this.probe = null; this.seen = null; this.feuds = new Map();
 };
 
 /* ---------- Sièges ---------- */
@@ -147,10 +147,10 @@ P.reinforce = function (id, aid, n) { const a = this.attacks.find(t => t.id === 
 /* ---------- Terres encerclées ---------- */
 /* On ne cherche qu'autour des terres qui viennent de changer de main, un peu à chaque tour. Une terre libre fermée par un seul
    royaume se prend d'un coup. Dans une guerre, une terre coupée du reste de son royaume n'est plus ravitaillée : ses hommes fondent,
-   puis elle se rend. Elle reste ravitaillée par un port, un débarquement récent, ou toute terre voisine qui n'est pas ennemie. */
+   puis elle se rend. Elle reste ravitaillée par un port, une tête de pont (tetes.js), ou toute terre voisine qui n'est pas ennemie ; mais si l'ennemi a pris sa tête de pont, seuls un port, un allié ou un nouveau débarquement la sauvent. */
 P.pockets = function () {
   const T = this.tick, C = R.poche; if (!this.seen) { this.seen = new Int32Array(this.n); this.stamp = 0; this.st = new Int32Array(C.max + 8); this.ring = new Int32Array(256); }
-  if (T % 10 === 4) { if (this.pokes.length) this.starve(10); this.strand(10); if (this.heads.length) this.heads = this.heads.filter(h => { if (T - h.t < C.quai * R.tps / this.pace) return true; this.touch.push(h.i); return false; }); }
+  if (T % 10 === 4) { if (this.pokes.length) this.starve(10); this.strand(10); if (this.heads.length) this.stormed(); } if (T % 40 === 11) this.quays();
   if (!this.probe && T % 25 === 7 && this.touch.length) { this.probe = { L: this.touch, k: 0, me: this.stamp += 2, war: this.atWar() }; this.touch = []; }
   let left = C.budget; const Q = this.probe, { owner, ter, seen } = this;
   if (Q) {
@@ -166,17 +166,21 @@ P.comb = function (id) { if (id && !this.combs.some(c => c.id === id && c.y == n
 P.atWar = function () { const W = new Uint8Array(this.players.length); for (let a = 1; a < W.length; a++) if (this.players[a].alive) for (let b = a + 1; b < W.length; b++) if (this.players[b].alive && this.hostile(a, b)) W[a] = W[b] = 1; return W; };
 /* Parcourt la terre d'un seul tenant qui contient la case s, puis décide de son sort. Rend le nombre de cases vues. */
 P.judge = function (s, me) {
-  const { owner, ter, riv, nb, seen, st, ring, pid } = this, a = owner[s], C = R.poche, A = this.players[a], lim = a ? Math.min(C.max, A.cells * 0.5 | 0) : C.free, near = []; let top = 0, head = 0, fed = false, sea = false; st[top++] = s; seen[s] = me;
+  const { owner, ter, riv, nb, seen, st, ring, pid } = this, a = owner[s], C = R.poche, A = this.players[a], lim = a ? Math.min(C.max, A.cells * 0.5 | 0) : C.free, near = [], orph = a ? this.perdus.filter(q => q.id === a) : []; let top = 0, head = 0, fed = false, sea = false, calm = false; st[top++] = s; seen[s] = me;
   walk: while (head < top) { const i = st[head++]; for (const d of nb) { let j = i + d; if (ter[j] < 2) { if (ter[j] === 0) sea = true; if (!riv[j]) continue; j = this.across(i, d); if (j < 0) continue; } const b = owner[j];
     if (b === a) { const v = seen[j]; if (v === me) continue; if (v === me + 1 || top > lim) { fed = true; break walk; } seen[j] = me; st[top++] = j; }
-    else { if (!ring[b]) { near.push(b); if (a && (!b || !this.hostile(a, b))) { ring[b] = 1; fed = true; break walk; } } ring[b]++; } } }
-  let by = 0, most = 0; for (const b of near) { if (b && ring[b] > most) { most = ring[b]; by = b; } ring[b] = 0; }
+    else { if (!ring[b]) { near.push(b); if (a && (!b || !this.hostile(a, b))) { ring[b] = 1; if (!orph.length || b && this.allied(a, b)) { fed = true; break walk; } calm = true; } } ring[b]++; } } }
+  let by = 0, most = 0; for (const b of near) { if (b && ring[b] > most && (!calm || this.hostile(a, b))) { most = ring[b]; by = b; } ring[b] = 0; }
   if (!a) { if (!fed && near.length === 1 && by && top < C.free) for (let k = 0, L = st.slice(0, top); k < L.length; k++) this.take(L[k], by); else for (let k = 0; k < top; k++) seen[st[k]] = me + 1; return top; }
+  // une terre qui a perdu sa tête de pont : ni terre libre ni voisin neutre ne la nourrit plus
+  const seul = orph.filter(q => q.L.some(i => seen[i] === me && owner[i] === a)); if (calm && !fed) { if (!seul.length) fed = true; else if (!by) by = (seul.find(q => this.players[q.by].alive && this.hostile(a, q.by)) || { by: 0 }).by; }
   const T = []; if (!fed && by) { let shut = 0; for (const q of this.pokes) if (q.id === a) shut += q.n; let mine = 0; for (let k = 0; k < top; k++) if (pid[st[k]]) mine++;
     if (A.cells - shut + mine - top < top) fed = true; // c'est le plus gros morceau du royaume
     for (const b of this.blds) if (b && b.owner === a && seen[b.i] === me && b.type === 'ville') { T.push(b); if (sea && b.bld.port && !b.ruin) fed = true; }
-    if (sea) for (const h of this.heads) if (h.id === a && owner[h.i] === a && seen[h.i] === me) fed = true; }
+    if (sea) for (const h of this.heads) if (h.id === a && h.ok !== false && owner[h.i] === a && seen[h.i] === me) fed = true; }
+  if (fed && seul.length) this.perdus = this.perdus.filter(q => !seul.includes(q));
   if (fed || !by) { const U = new Set(); for (let k = 0; k < top; k++) { const i = st[k]; seen[i] = me + 1; if (pid[i]) U.add(pid[i]); } for (const u of U) this.relieve(u); return top; }
+  for (let k = 0; k < top; k++) seen[st[k]] = me + 1; // jugée : la suite du même passage ne doit pas la prendre pour la sienne
   if (top < C.crumb && !T.length) { const L = st.slice(0, top); this.yield_(a, by, L, A.pop / Math.max(1, A.cells) * top); } else this.enclose(a, by, top, T);
   return top;
 };
@@ -204,7 +208,7 @@ P.mend = function (i, id) {
 P.starve = function (dt) {
   const T = this.tick, C = R.poche; for (const q of this.pokes.slice()) { if (this.pk.get(q.uid) !== q) continue;
     const D = this.players[q.id], B = this.players[q.by]; if (!D.alive || !B.alive || !this.hostile(q.id, q.by)) { this.check1(q); continue; }
-    this.arm(q.by, q.id); const m = q.men; q.tau += dt * this.pace / (C.time * R.tps * q.food * Math.max(1, Math.sqrt(q.n / C.big))); this.crew(q); const x = Math.max(0, Math.min(D.pop, m - q.men)); D.pop -= x; D.lost += x; B.slain += x; this.toll(q.id, q.by, 'h', x);
+    this.arm(q.by, q.id); const m = q.men; q.tau += dt * this.pace / (C.time * R.tps * q.food * Math.max(1, Math.min(C.lent, Math.sqrt(q.n / C.big)))); this.crew(q); const x = Math.max(0, Math.min(D.pop, m - q.men)); D.pop -= x; D.lost += x; B.slain += x; this.toll(q.id, q.by, 'h', x);
     if (q.tau >= 1 || T - q.last >= 50) this.check1(q); }
 };
 /* Vérifie qu'une poche est toujours fermée, et prend sa reddition si elle est à bout */
@@ -228,6 +232,7 @@ P.grip = function (a) {
 P.sortie = function (a, n) { const q = this.grip(a); if (!q) return n; const m = Math.min(n, q.men * 0.9); if (m < 10) return 0; q.den *= 1 - m / q.men; q.men -= m; a.cut = 1; a.tau = q.tau; return m; };
 /* Après un chargement : on retrouve les poches notées, et l'on repasse les royaumes en guerre */
 P.recut = function (L) {
+  for (const h of this.heads) if (h.x == null) { h.x = h.i % this.w; h.y = (h.i / this.w) | 0; h.n = 0; h.ok = true; h.path = null; } this.listForts(); // anciennes parties
   this.walls(); for (const b of this.blds) if (b && b.sg) b.sg.last = this.tick + 60; // le temps que les assiégeants reviennent au contact
   for (const o of L || []) { const { owner, ter, riv } = this; if (owner[o.i] !== o.id || this.pid[o.i]) continue; const q = Object.assign({}, o, { cells: [o.i] }), S = q.cells; this.uid = Math.max(this.uid, q.uid); this.pk.set(q.uid, q); this.pokes.push(q); this.pid[o.i] = q.uid; this.cut[o.i] = 1;
     for (let h = 0; h < S.length && S.length <= R.poche.max; h++) for (const d of this.nb) { let j = S[h] + d; if (ter[j] < 2 && (!riv[j] || (j = this.across(S[h], d)) < 0) || owner[j] !== o.id || this.pid[j]) continue; this.pid[j] = q.uid; this.cut[j] = 1; S.push(j); } q.n = S.length; }

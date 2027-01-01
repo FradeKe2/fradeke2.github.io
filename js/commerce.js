@@ -32,6 +32,20 @@ P.tie = function (a, b) { return this.ties.get(this.pair(a, b)) || 0; };
 /* ---------- La mer ---------- */
 /* La ligne de mer d'un port à l'autre, ou null. La carte ne change pas : on la garde, et le retour suit l'aller. */
 P.chart = function (a, b) { const M = this.routes, k = a + ':' + b; let r = M.get(k); if (r === undefined) { const t = M.get(b + ':' + a); r = t ? t.slice().reverse() : t === null ? null : this.bfs([this.blds[b].dock], j => j === this.blds[a].dock); M.set(k, r); } return r; };
+/* La même route, sans jamais figer l'image : connue, on la rend ; sinon on la met à l'étude (undefined) et `pilote` la cherche un peu à chaque tour. `part` : un navire attend au quai. */
+P.cap = function (a, b, part) {
+  const M = this.routes, r = M.get(a + ':' + b); if (r !== undefined) return r; if (M.get(b + ':' + a) !== undefined) return this.chart(a, b);
+  const L = this.caps = this.caps || [], q = L.find(q => q.a === a && q.b === b || q.a === b && q.b === a); if (!q) L.push({ a, b, part: part ? [[a, b]] : [], S: null }); else if (part && q.part.length < 2) q.part.push([a, b]);
+};
+P.pilote = function (cases = 15000) {
+  const q = this.caps && this.caps[0]; if (!q) return; const A = this.blds[q.a], B = this.blds[q.b]; if (!A || !B || !(A.dock >= 0) || !(B.dock >= 0)) return void this.caps.shift(); q.S = q.S || this.sonde(B.dock, A.dock);
+  const r = this.vogue(q.S, cases); if (r === undefined) return; this.caps.shift(); this.routes.set(q.a + ':' + q.b, r); for (const [k, o] of q.part) this.appareille(k, o);
+};
+/* Un navire marchand quitte le port k pour le port o */
+P.appareille = function (k, o) {
+  const b = this.blds[k], c = this.blds[o]; if (!b || !c || b.ruin || c.ruin || !b.owner || !c.owner || !b.bld.port || !c.bld.port || this.hostile(b.owner, c.owner) || this.seaOf(b.dock) !== this.seaOf(c.dock)) return; const r = this.cap(k, o, true); if (!r || r.length <= 8) return;
+  this.traders.push({ a: b.owner, b: c.owner, ka: k, kb: o, path: r, p: 0, v: 0.55, gold: Math.round(8 + r.length * 0.06) }); b.trade += 1; c.trade += 1;
+};
 /* Les mers séparées portent des numéros différents. Compté une fois, à la première question. */
 P.seaOf = function (i) {
   if (!this.seas) { const { n, w, ter } = this, L = this.seas = new Uint16Array(n), Q = new Int32Array(n), D = [1, -1, w, -w, w + 1, w - 1, -w + 1, -w - 1]; let c = 0; for (let s = 0; s < n; s++) { if (ter[s] || L[s]) continue; let h = 0, t = 1; Q[0] = s; L[s] = ++c; while (h < t) { const j = Q[h++], x = j % w; for (const d of D) { const q = j + d; if (q < 0 || q >= n || L[q] || ter[q] || Math.abs(q % w - x) > 1) continue; L[q] = c; Q[t++] = q; } } if (c > 65000) break; } }

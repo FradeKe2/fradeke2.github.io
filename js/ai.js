@@ -65,6 +65,12 @@ function rescue(g, p) {
   return false;
 }
 
+/* Rejeter à la mer celui qui a débarqué : prendre sa tête de pont encercle tous ses hommes de ce côté-ci */
+function rejeter(g, p) {
+  for (const h of g.heads) { if (h.id === p.id || !g.hostile(p.id, h.id) || !g.borders(p.id, h.id) || g.attacks.some(a => a.from === p.id && a.to === h.id && a.path && Math.hypot(a.path[a.path.length - 1][0] - h.x, a.path[a.path.length - 1][1] - h.y) < 25)) continue;
+    const F = g.front(p.id, h.id, h.x, h.y, true); if (!F || Math.hypot(F[0] - h.x, F[1] - h.y) > 70) continue; const n = Math.min(p.pop * 0.4, Math.max(120, g.power(g.players[h.id]) * 0.35)); if (n > 40 && g.attack(p.id, h.id, n, [F, [h.x + 0.5, h.y + 0.5]])) return true; } return false;
+}
+
 function minor(g, p) {
   p.think = g.tick + (90 + (g.rnd() * 90 | 0)) / g.pace | 0; repair(g, p);
   const place = g.fief() - p.cells; // il n'envoie que ce qu'il faut pour finir son fief, sinon il en prendrait deux fois trop
@@ -94,10 +100,12 @@ function think(g, p) {
   const [ns, free] = neighbours(g, p), fill = p.pop / p.cap, my = g.power(p), out = busy(g, p), winter = g.season.key === 'hiver', G = g.league, heat = G && G.ids.includes(p.id) ? G.heat : 0, lack = heat && G.out < G.want, W = g.reign; // ligué contre le plus fort (victoire.js) ; lack : la ligue n'a pas encore mis assez d'hommes contre lui
 
   // 1. se défendre : relever ses villes, dégager celles qu'on assiège, aller à la rencontre du plus gros assaillant
-  const save = repair(g, p), foes = g.attacks.filter(a => a.to === p.id).sort((a, b) => b.troops - a.troops); if ((foes.length || g.pokes.length) && fill > 0.12 && rescue(g, p)) return;
+  const save = repair(g, p), foes = g.attacks.filter(a => a.to === p.id).sort((a, b) => b.troops - a.troops); if ((foes.length || g.pokes.length) && fill > 0.12 && rescue(g, p)) return; if (g.heads.length && fill > 0.15 && g.rnd() < 0.3 && rejeter(g, p)) return;
   if (foes.length && fill > 0.15 && !g.attacks.some(a => a.from === p.id && a.to === foes[0].from)) {
     const f = foes[0]; if (f.troops > p.pop * 1.3 && g.rnd() < 0.35 && !g.allied(p.id, f.from) && !g.zeal(p.id, f.from)) g.offerPact(p.id, g.dip(f.from));
-    if (g.attack(p.id, f.from, Math.min(p.pop * 0.45, f.troops * 1.15))) return;
+    // une percée : on se jette sur elle, au lieu de garder toute la frontière
+    const n = Math.min(p.pop * 0.45, f.troops * 1.15); if (f.pc > 0.3) { const F = g.front(p.id, f.from, f.cx, f.cy, true); if (F && Math.hypot(F[0] - f.cx, F[1] - f.cy) < 90 && g.attack(p.id, f.from, n, [F, [f.cx, f.cy]])) return; }
+    if (g.attack(p.id, f.from, n)) return;
   }
   // suzerains et vassaux (vassaux.js) : chercher un protecteur quand tout est perdu, voler au secours des siens, soigner son domaine
   if (foes.length && g.plead(p, foes) || g.succour(p)) return;

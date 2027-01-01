@@ -102,6 +102,22 @@ P.levyInfo = function (s, v) {
   return { gold, wait, why: V.suz !== s ? tr('Il ne vous sert pas.') : V.lien !== 'tribut' ? tr('Une marche doit ses hommes, pas son trésor.') : wait ? 'attente' : gold < 30 ? tr('Son trésor est vide.') : '' };
 };
 P.levy = function (s, v) { const o = this.levyInfo(s, v), V = this.players[v]; if (o.why) return o.why; V.gold -= o.gold; this.players[s].gold += o.gold; V.levyT = this.tick; this.mood(v, s, R.levyMood); this.ev('levee', { a: s, b: v, g: o.gold }); return null; };
+/* Un royaume conquis dont il ne reste que des miettes, sans une ville : quelques cases entre des voisins en paix, que personne ne peut plus prendre. Il vivrait ainsi pour toujours, et occuperait une place de vassal.
+   Au bout d'un moment il s'éteint, et chaque lopin revient au voisin qui l'entoure le plus ; à défaut à son suzerain. Jamais le joueur. */
+R.miettes = { cells: 150, part: 0.03, wait: 300 };
+P.crumbs = function () {
+  const M = R.miettes, T = this.tick; for (const p of this.players) if (p && p.alive && p.cells && p.kind !== 'human' && !p.waiting) {
+    if (p.cells >= Math.max(M.cells, p.peak * M.part) || p.cells > p.peak * 0.1 || this.blds.some(b => b && b.type === 'ville' && !b.ruin && b.owner === p.id)) { if (p.bout) p.bout = 0; continue; }
+    if (!p.bout) p.bout = T; else if (T - p.bout >= M.wait) this.fade(p);
+  }
+};
+P.fade = function (p) {
+  const { owner, ter, nb, n } = this, id = p.id, vu = new Set(), lots = [], tous = {}; for (let s = 0; s < n && vu.size < p.cells; s++) { if (owner[s] !== id || ter[s] < 2 || vu.has(s)) continue;
+    const L = [s], V = {}; vu.add(s); for (let h = 0; h < L.length; h++) for (const d of nb) { let j = L[h] + d; if (this.riv[j]) j = this.across(L[h], d); if (j < 0 || ter[j] < 2) continue; const o = owner[j]; if (o === id) { if (!vu.has(j)) { vu.add(j); L.push(j); } } else if (o) { V[o] = (V[o] || 0) + 1; tous[o] = (tous[o] || 0) + 1; } } lots.push([L, V]); }
+  const plus = V => +(Object.entries(V).sort((a, b) => b[1] - a[1] || a[0] - b[0])[0] || [0])[0], tout = plus(tous) || p.suz; if (!tout) return; // seul sur son île, il y reste
+  for (const [L, V] of lots) { const o = plus(V) || tout; for (const i of L) this.take(i, o); }
+  this.attacks = this.attacks.filter(a => { if (a.to !== id) return true; this.players[a.from].pop += a.troops; return false; }); this.fall(p, this.hostile(tout, id) ? this.players[tout] : null);
+};
 P.annexCost = function (v) { const V = this.players[v], L = R.liens[V.lien] || R.liens.tribut; return Math.round((250 + V.cells * 0.05 + V.pop * 0.06) * L.cost / 10) * 10; };
 P.annexInfo = function (s, v) {
   const V = this.players[v], L = R.liens[V.lien] || R.liens.tribut, cost = this.annexCost(v), wait = Math.max(0, Math.ceil(V.since + L.wait / this.pace - this.tick));
@@ -110,7 +126,7 @@ P.annexInfo = function (s, v) {
 P.annex = function (s, v) {
   const S = this.players[s], V = this.players[v], o = this.annexInfo(s, v); if (o.why) return false; S.gold -= o.cost; S.pop += V.pop * 0.6; for (let i = 0; i < this.n; i++) if (this.owner[i] === v) this.take(i, s);
   for (const a of this.attacks) if (a.base === v && a.from !== v) a.base = s; // les secours partis de chez lui se battent maintenant sur nos terres
-  this.fall(V, null); this.ev('annexion', { a: s, b: v }); this.survey(); return true;
+  this.unbind(v); this.fall(V, null); this.ev('annexion', { a: s, b: v }); this.survey(); return true;
 };
 
 /* ---------- Les hommes ---------- */

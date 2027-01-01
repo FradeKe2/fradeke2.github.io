@@ -120,7 +120,7 @@ P.listForts = function () {
   const L = this.forts = [], w = this.w; for (const b of this.blds) if (b && b.owner && !b.ruin && !(b.sg && b.sg.open)) {
     if (b.type === 'fort') { if (b.lvl) L.push({ owner: b.owner, x: b.x, y: b.y, r: 20 + b.lvl * 6, l: 1.4 + b.lvl * 0.45, s: 0.62 - b.lvl * 0.06 }); }
     else { const m = b.bld.murailles, c = b.bld.camp; if (m) L.push({ owner: b.owner, x: b.x, y: b.y, r: 11 + 4 * m, l: 1.25 + 0.3 * m + 0.12 * c, s: 0.72 - 0.05 * m }); else if (c) L.push({ owner: b.owner, x: b.x, y: b.y, r: 20, l: 1 + 0.12 * c, s: 0.9 }); } }
-  this.walls();
+  this.stockades(L); this.walls();
 };
 P.townCap = b => { const L = b.bld; return (900 + 1500 * L.ferme + 900 * L.marche + 600 * L.eglise + 700 * L.guilde + 500 * L.port + 700 * L.murailles + 350 * L.camp + 350 * L.forge + 600 * (L.pont || 0) + 300 * Math.min(4, b.links || 0)) * (0.55 + b.pros / 100 * 0.9); };
 P.townGold = b => b.ruin ? 0 : (0.35 + 0.8 * Math.pow(b.pop / 1000, 0.72)) * (0.45 + b.pros / 100) * (1 + 0.2 * b.bld.guilde) + 0.5 * b.bld.marche;
@@ -204,6 +204,6 @@ P.caravans = function () {
 P.trade = function () {
   const T = this.tick, ports = []; this.blds.forEach((b, k) => { if (b && b.type === 'ville' && b.owner && b.bld.port && b.dock >= 0 && !b.ruin) ports.push(k); }); if (ports.length < 2) return;
   for (const k of ports) { const b = this.blds[k]; if (T < b.sea) continue; b.sea = T + 420 / b.bld.port + this.rnd() * 150; const o = ports[(this.rnd() * ports.length) | 0], c = this.blds[o]; if (o === k || this.hostile(b.owner, c.owner)) continue;
-    const r = this.chart(k, o); if (r && r.length > 8) { this.traders.push({ a: b.owner, b: c.owner, ka: k, kb: o, path: r, p: 0, v: 0.55, gold: Math.round(8 + r.length * 0.06) }); b.trade += 1; c.trade += 1; } }
+    this.appareille(k, o); }
 };
 })(typeof self !== 'undefined' ? self : globalThis);

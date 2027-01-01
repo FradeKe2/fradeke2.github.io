@@ -6,13 +6,16 @@
 const { Game, R } = root.Feodalis, P = Game.prototype, { tr } = root.FeodalisLangue;
 
 /* ---------- Pays → culture ---------- */
-const DE = { roum: 'perse', caucase: 'byzance', turkmene: 'steppe', arabie: 'levant', egypte: 'levant', sud_inde: 'inde', lanka: 'inde', birmanie: 'inde', tai: 'inde', tibet: 'steppe', jurchen: 'chine', viet: 'chine', aino: 'japon', sahara: 'sahel', foret: 'guinee',
-  sami: 'nordique', finnois: 'nordique', eston: 'nordique', baltes: 'nordique', rus: 'nordique', baltique: 'nord' };
+const DE = { roum: 'perse', caucase: 'byzance', turkmene: 'steppe', arabie: 'levant', egypte: 'levant', sud_inde: 'inde', lanka: 'inde', birmanie: 'siam', tai: 'siam', tibet: 'steppe', jurchen: 'chine', viet: 'chine', aino: 'japon', sahara: 'sahel', foret: 'guinee',
+  sami: 'nordique', finnois: 'nordique', eston: 'nordique', baltes: 'nordique', baltique: 'nord',
+  germanie: 'nord', flandre: 'nord', boheme: 'nord', pologne: 'nord', hongrie: 'nord', valaque: 'nord', lombardie: 'sud', dalmatie: 'sud', ruthenie: 'rus', volga: 'nordique', bulgares: 'perse', couman: 'steppe', crimee: 'byzance', bulgarie: 'byzance', serbie: 'byzance',
+  champa: 'khmer', java: 'khmer', malais: 'khmer', borneo: 'khmer', celebes: 'khmer', philippines: 'khmer' };
 /* Latitude d'une ligne brisée à la longitude lo */
 const ligne = (L, lo) => { let k = 1; while (k < L.length - 1 && lo > L[k][0]) k++; const [a, b] = [L[k - 1], L[k]]; return a[1] + (b[1] - a[1]) * (lo - a[0]) / (b[0] - a[0]); };
 const HIMALAYA = [[65, 38], [73, 35.4], [75, 34.9], [77, 33], [79, 31.4], [81.5, 30.2], [84, 28.9], [86.5, 28.1], [92, 28], [95, 29], [98, 28.8]],
   STEPPE = [[96, 41], [100.5, 40.1], [105, 39.7], [106.5, 41], [111, 41], [116, 42.2], [119, 43], [122, 44.6], [125, 48], [130, 60]],
   YALU = [[124, 39.7], [124.5, 40.1], [126.5, 41.5], [128.2, 41.7], [129.8, 42.9], [130.7, 42.2]],
+  POLOVTSES = [[20, 40], [27.9, 40], [28, 47.2], [30, 48.6], [32, 49.2], [34.5, 49.2], [37, 49.9], [40, 51], [43, 52], [46, 52.3], [51, 52.8]],
   PERSIDE = [[44.3, 37.4], [45.8, 34.5], [47.9, 30.6], [50, 28.4], [52, 26.9], [56.3, 26.6], [57, 25], [62, 24]];
 const PAYS = {
   perse(lo, la) {
@@ -37,6 +40,26 @@ const PAYS = {
   scandinavie(lo, la) {
     if (la > 65.2 && lo > 15 && lo < 29 && !(lo > 21.4 && la < 66.2) || la > 66.6 && lo > 16.5) return 'sami'; if (la < (lo < 10 ? 54.75 : 54.6) && lo < 19.2) return 'baltique'; if (la > 59.75 && lo > 20.6 && !(la > 59.7 && la < 60.2 && lo > 28)) return lo > 31.3 && la < 61 ? 'rus' : 'finnois';
     if (lo > 27.5 && la < 60.2) return 'rus'; if (lo > 21.6 && la > 57.75) return 'eston'; return lo > 19.4 && la < 57.8 && !(lo < 20.2 && la > 56) ? 'baltes' : 'nordique';
+  },
+  empire(lo, la) {
+    if (lo > 19.3 && la > 53.6) return 'baltes'; if (la > 52.95 && lo > 10.6 && lo < 16.6) return 'baltique'; if (lo > (la > 51.4 ? 14.7 : 15.3) && la > 50.3 || lo > 18.2 && la > 49.4) return 'pologne';
+    if (lo > 12.4 && lo < 18.2 && la > 48.75) return la < 50.75 ? 'boheme' : 'germanie'; if (lo > 16.3 && la > 45.9 && (la < 48.1 || lo > 17)) return 'hongrie'; if (lo > 14 && la < 45.9) return 'dalmatie';
+    if (lo > 6.9 && la < (lo < 8.3 ? 45.95 : 46.35)) return 'lombardie'; if (lo < 6.9 && la < 44.9) return 'sud'; if (la > 50.75 && lo < 6.5 && lo > 2.6) return 'flandre'; return lo < (la > 49.6 ? 5.8 : la > 47.6 ? 6.6 : 7) ? 'nord' : 'germanie';
+  },
+  rus(lo, la) {
+    if (lo > 32.3 && lo < 38.4 && la < 45.45) return 'crimee'; if (lo > 28 && la < ligne(POLOVTSES, lo)) return 'couman'; if (lo > 47.4 && la < 55.9) return 'bulgares'; if (lo > 43.6 && la > 52.3 && la < 59 || lo > 46.8) return 'volga';
+    if (la < 48.4) return lo < 25.9 && la > 45.4 ? 'hongrie' : 'valaque'; if (lo < 23.2 && la > 49.9 && la < 53.4) return 'pologne'; if (la > 53.4 && la < 57.8 && lo < (la > 56 ? 27.6 : la > 54.6 ? 26.2 : 23.4)) return 'baltes';
+    if (la > 57.8 && la < 59.85 && lo < 27.6) return 'eston'; return la > 59.85 && lo < 31.6 || la > 60.3 && lo < 37 ? 'finnois' : la > 54.2 ? 'rus' : 'ruthenie';
+  },
+  byzance(lo, la) {
+    if (lo > 32.3 && lo < 38.4 && la > 44.2 && la < 45.35) return 'crimee'; if (lo > 38.4 && la > 41.3 && la < 44.6) return 'caucase'; if (lo > 28.2 && la > 45.2 || lo > 36 && la > 43.5) return 'couman';
+    if (la > 45.2 && lo < 25.6 && (lo < 22.4 || la > 45.75)) return 'hongrie'; if (lo > 22.4 && la > 43.85) return 'valaque'; if (lo < 18.7 && la < 41) return 'lombardie'; if (lo < 22.4 && la > 42.15) return lo < 17.6 ? 'dalmatie' : 'serbie'; if (lo > 22.4 && lo < 28.8 && la > 42.1) return 'bulgarie';
+    if (lo > 35.7 && la < 36.55 || lo > 36.7 && la < 37.4) return 'levant'; if (lo > 34.2 && lo < 36.7 && la < 38) return 'byzance'; return lo > 30.6 && la > 37.35 && la < (lo > 38 ? 40.2 : 40.7) && lo < 39.9 || lo > 36.7 && la < 40.2 ? 'roum' : 'byzance';
+  },
+  asiesudest(lo, la) {
+    if (lo > 119 && la > 21.5) return 'philippines'; if (la > 22.9 && lo > 104.8 || la > 21.55 && lo > 108 || la > 18 && lo > 108.4) return 'chine'; if (la < 15 && lo < 94.4) return 'malais';
+    if (lo > 103.6 && la > 17.9 && !(lo < 104.8 && la < 19.4)) return 'viet'; if (la > 9.9 && lo < (la > 19.4 ? 97.2 : la > 15.9 ? 98.2 : 99)) return 'birmanie'; if (lo > (la > 16 ? 106 : la > 12.4 ? 107.6 : 107.4) && lo < 110 && la > 10.8) return 'champa'; if (lo > 105.6 && lo < 107 && la > 16.4) return 'champa';
+    if (lo < 107.8 && la > 8.4 && !(lo < 101 && la < 11)) return la > 15.9 ? 'tai' : 'khmer'; if (lo > 116.8 && (la > 7.3 || lo > 119.2 && la > 4)) return 'philippines'; if (la < -5.7 && lo < 119.2) return 'java'; return lo > 118.7 ? 'celebes' : lo > 108.4 ? 'borneo' : 'malais';
   } };
 const ancienne = P.culture; // les six cartes d'origine gardent leur règle, dans towns.js
 P.pays = function (i) { const f = PAYS[this.map.key]; return f ? f(...this.geo(i)) : ancienne.call(this, i); };
@@ -48,7 +71,8 @@ R.cultes = { maghreb: mosquee, andalou: mosquee, levant: mosquee, arabie: mosque
   inde: temple, sud_inde: temple, lanka: pagode, birmanie: pagode, tai: pagode, tibet: [tr('Monastère'), tr('Chörten'), tr('Monastère'), tr('Grand monastère')], steppe: [tr('Sanctuaire'), tr('Autel du Ciel'), tr('Sanctuaire'), tr('Grand sanctuaire')],
   chine: [tr('Temple'), tr('Petit temple'), tr('Temple'), tr('Grande pagode')], jurchen: [tr('Temple'), tr('Petit temple'), tr('Temple'), tr('Grande pagode')], viet: [tr('Pagode'), tr('Petite pagode'), tr('Pagode'), tr('Grande pagode')], coree: [tr('Temple'), tr('Ermitage'), tr('Temple'), tr('Grande pagode')],
   japon: [tr('Sanctuaire'), tr('Sanctuaire shintô'), tr('Temple'), tr('Grande pagode')], aino: [tr('Autel'), tr('Autel des kamuy'), tr('Enclos sacré'), tr('Grand autel')], guinee: [tr('Sanctuaire'), tr('Bois sacré'), tr('Autel des ancêtres'), tr('Grand sanctuaire')], foret: [tr('Sanctuaire'), tr('Bois sacré'), tr('Autel des ancêtres'), tr('Grand sanctuaire')],
-  nordique: [tr('Église'), tr('Chapelle de bois'), tr('Église en bois debout'), tr('Cathédrale')], rus: [tr('Église'), tr('Chapelle de bois'), tr('Église de bois'), tr('Cathédrale')], finnois: bois, eston: bois, baltes: bois, sami: bois };
+  nordique: [tr('Église'), tr('Chapelle de bois'), tr('Église en bois debout'), tr('Cathédrale')], rus: [tr('Église'), tr('Chapelle de bois'), tr('Église de pierre blanche'), tr('Cathédrale')], ruthenie: [tr('Église'), tr('Chapelle de bois'), tr('Église de pierre blanche'), tr('Cathédrale')], bulgares: mosquee, volga: bois,
+  khmer: [tr('Temple'), tr('Petit sanctuaire'), tr('Temple'), tr('Temple-montagne')], champa: temple, java: temple, malais: temple, borneo: temple, celebes: temple, philippines: temple, finnois: bois, eston: bois, baltes: bois, sami: bois };
 P.workName = function (b, k, l) { const c = k === 'eglise' && (R.cultes[this.pays(b.i)] || R.cultes[b.cul]); return c ? c[l] : l ? R.works[k].lv[l - 1] : R.works[k].name; };
 
 /* ---------- Noms de lieux : par culture, puis par pays ---------- */
@@ -83,5 +107,28 @@ Object.assign(R.names, {
   baltes: 'Daugmale,Koknese,Jersika,Tricatene,Cesis,Mezotne,Tervete,Apuole,Trakai,Vilnia,Voruta,Kaunas,Merkine,Birzai,Truso,Kaup,Romuva,Palanga,Grobina,Dubingiai,Ukmerge,Satesele',
   baltique: 'Ratzebourg,Schwerin,Rostock,Wismar,Stargard,Arkona,Ralswiek,Demmin,Wolgast,Stettin,Cammin,Wolin,Stolp,Plön,Oldenbourg,Segeberg,Eutin,Itzehoe,Puck,Oliva,Belgard,Köslin',
   rus: 'Staraïa Roussa,Torjok,Porkhov,Izborsk,Gdov,Velikié Louki,Toropets,Vitebsk,Orcha,Droutsk,Minsk,Braslav,Oussviaty,Koporié,Valdaï,Bejetsk,Louga,Kholm,Opotchka,Nevel,Smolensk,Volotchok',
-  sami: 'Jokkmokk,Arjeplog,Arvidsjaur,Gällivare,Karesuando,Lycksele,Åsele,Sorsele,Tärna,Kemijärvi,Sodankylä,Salla,Rovaniemi,Kvikkjokk,Saltdal,Pajala' });
+  sami: 'Jokkmokk,Arjeplog,Arvidsjaur,Gällivare,Karesuando,Lycksele,Åsele,Sorsele,Tärna,Kemijärvi,Sodankylä,Salla,Rovaniemi,Kvikkjokk,Saltdal,Pajala',
+  /* cartes de la v21 */
+  germanie: 'Goslar,Halberstadt,Hildesheim,Quedlinbourg,Naumbourg,Mersebourg,Paderborn,Corvey,Soest,Dortmund,Bonn,Coblence,Worms,Spire,Heilbronn,Esslingen,Ulm,Constance,Fribourg,Schaffhouse,Kempten,Memmingen,Landshut,Straubing,Passau,Linz,Melk,Krems,Klosterneubourg,Villach,Klagenfurt,Brixen,Innsbruck,Bamberg,Eger,Rothenbourg,Dinkelsbühl,Hall,Fulda,Marbourg,Gelnhausen,Kassel,Göttingen,Celle,Stade,Verden,Altenbourg,Zwickau,Freiberg,Torgau,Wittenberg,Francfort,Hambourg,Bâle,Münster,Bautzen',
+  flandre: 'Bruges,Ypres,Courtrai,Audenarde,Alost,Termonde,Malines,Anvers,Lierre,Tirlemont,Saint-Trond,Tongres,Maastricht,Ruremonde,Nimègue,Tiel,Deventer,Zwolle,Kampen,Stavoren,Leeuwarden,Dordrecht,Haarlem,Leyde,Middelbourg,Breda,Bois-le-Duc',
+  boheme: 'Vyšehrad,Kutná Hora,Kolín,Mělník,Litoměřice,Žatec,Plzeň,Písek,Tábor,Hradec Králové,Chrudim,Litomyšl,Sázava,Brno,Znojmo,Jihlava,Olomouc,Přerov,Velehrad,Opava,Loket,Kadaň,Teplá,Třebíč',
+  pologne: 'Gniezno,Kruszwica,Płock,Włocławek,Łęczyca,Sieradz,Kalisz,Poznań,Santok,Międzyrzecz,Głogów,Legnica,Opole,Bytom,Wiślica,Sandomierz,Lublin,Tyniec,Bochnia,Radom,Czersk,Pułtusk,Łomża,Nakło,Bydgoszcz,Lubusz,Krosno,Nysa,Ostrów,Trzemeszno',
+  hongrie: 'Győr,Sopron,Pécs,Veszprém,Székesfehérvár,Tihany,Eger,Vác,Buda,Pest,Szeged,Kalocsa,Bács,Csanád,Bihar,Nagyvárad,Nyitra,Pozsony,Trencsén,Zólyom,Gyulafehérvár,Torda,Dés,Szatmár,Munkács,Ungvár,Kapuvár,Somogyvár,Kőszeg',
+  valaque: 'Severin,Curtea,Argeș,Câmpulung,Târgoviște,Buzău,Brăila,Giurgiu,Bacău,Roman,Neamț,Suceava,Siret,Iași,Hârlău,Vaslui,Bârlad,Tecuci,Galați,Orhei,Hotin,Slatina,Caracal',
+  lombardie: 'Vérone,Pise,Aquilée,Côme,Lodi,Crema,Crémone,Plaisance,Pavie,Novare,Verceil,Asti,Alba,Alexandrie,Tortone,Savone,Turin,Suse,Ivrée,Aoste,Bergame,Brescia,Mantoue,Vicence,Padoue,Trévise,Chioggia,Udine,Parme,Modène,Reggio,Ferrare,Ravenne,Imola,Faenza,Rimini,Lucques,Pistoia,Otrante,Brindisi,Lecce,Gallipoli',
+  dalmatie: 'Zadar,Nin,Šibenik,Split,Trogir,Knin,Senj,Krk,Rab,Karlovac,Sisak,Zagreb,Križevci,Požega,Vukovar,Osijek,Jajce,Travnik,Visoko,Banja Luka,Bihać,Cazin,Modruš',
+  serbie: 'Studenica,Stari Ras,Žiča,Prizren,Pristina,Novo Brdo,Peć,Kotor,Bar,Ulcinj,Shkodër,Trebinje,Foča,Višegrad,Užice,Kruševac,Niš,Smederevo,Golubac,Šabac,Zvornik,Srebrenica,Blagaj,Ston',
+  bulgarie: 'Preslav,Pliska,Madara,Shumen,Lovetch,Pleven,Vratsa,Vidin,Rila,Melnik,Kyoustendil,Samokov,Plovdiv,Stara Zagora,Sliven,Yambol,Bourgas,Sozopol,Nessebar,Provadia,Roussé,Svichtov,Nikopol,Tcherven,Kavarna,Kaliakra',
+  ruthenie: 'Vychhorod,Belgorod,Vassiliev,Bogouslav,Kanev,Loubetch,Ovroutch,Iskorosten,Pinsk,Bérestié,Dorogobouj,Ostrog,Kremenets,Bouzsk,Zvenigorod,Terebovlia,Belz,Kholm,Sanok,Kolomyia,Bakota,Pryluky,Loubny,Poutivl,Rylsk,Troubtchevsk,Vchtchij,Karatchev,Mtsensk,Voronej,Ielets,Lipetsk',
+  couman: 'Sougrov,Balin,Cherkessk,Bielaïa Veja,Oleshyé,Kosogorsk,Tor,Khortitsa,Azaq,Tana,Madjar,Kouman,Sharkel,Bogaz,Ak-Kermen,Oren,Tourla,Salnitsa,Kremen,Terter,Ourousba,Yailaq,Kichlaq,Kara Kobda,Sary-Taou,Bouzoulouk',
+  bulgares: 'Souvar,Biliar,Oshel,Djouketaou,Kachan,Tetiouch,Bagdajik,Kermentchouk,Tankeïevka,Khouljach,Mourza,Kazan,Simbir,Samar,Bourtas,Zolotarevka',
+  volga: 'Kokshaïsk,Sernour,Morki,Chernour,Alatyr,Ardatov,Temnikov,Kadom,Sarov,Arzamas,Obran-Och,Koudyma,Unja,Veles,Glazov,Idnakar,Sepytch,Kaï,Kotelnitch,Nikoulitsyn,Oust-Vym,Yarensk,Tcherdyn,Solvytchegodsk',
+  crimee: 'Alouchta,Gourzouf,Partenit,Symbolon,Kalamita,Doros,Eski-Kermen,Kaffa,Bosporos,Phoulloi,Phanagoria,Hermonassa,Kerkinitis,Lambat,Foros',
+  khmer: 'Hariharalaya,Koh Ker,Beng Mealea,Banteay Srei,Banteay Chhmar,Preah Vihear,Preah Khan,Phnom Bakheng,Phnom Kulen,Phnom Chisor,Phnom Da,Angkor Borei,Oudong,Lovek,Ta Prohm,Sdok Kak Thom,Muang Tam,Muang Singh,Phetchabun,Phetchaburi,Nakhon Pathom,Ratchaburi,Ayodhya,Chantaburi,Kratié,Stung Treng,Battambang,Pursat,Kampot,Samrong,Vat Phou',
+  champa: 'My Son,Tra Kieu,Dong Duong,Khuong My,Chien Dan,Po Nagar,Po Klong Garai,Po Rome,Nha Trang,Phan Rang,Phan Ri,Quang Tri,Hue,Thi Nai,Banh It,Duong Long,Hung Thanh,Tuy Hoa,Kon Tum,Pleiku,Yang Prong',
+  java: 'Prambanan,Borobudur,Dieng,Medang,Kahuripan,Singhasari,Panataran,Blitar,Gelgel,Goa Gajah,Tampaksiring,Banten Girang,Sunda Kelapa,Galuh,Kawali,Cirebon,Demak,Lasem,Gresik,Hujung Galuh,Pasuruan,Lumajang,Banyuwangi,Sumenep,Wonogiri,Salatiga,Selaparang,Taliwang,Pajajaran',
+  malais: 'Muara Takus,Muaro Jambi,Pagaruyung,Barus,Padang Lawas,Perlak,Pasai,Tamiang,Aru,Kota Cina,Rokan,Siak,Inderagiri,Tulang Bawang,Bengkulu,Krui,Kota Kapur,Gangga Negara,Bernam,Klang,Muar,Pekan,Terengganu,Kelantan,Pattani,Songkhla,Phatthalung,Trang,Takuapa,Chaiya,Bujang',
+  borneo: 'Santubong,Miri,Limbang,Bintulu,Mukah,Kuching,Sambas,Mempawah,Landak,Sintang,Sukadana,Kotawaringin,Sampit,Muara Kaman,Amuntai,Marabahan,Martapura,Pasir,Berau,Bulungan,Tarakan,Kinabatangan,Sandakan,Kinarut,Tempasuk',
+  celebes: 'Malangke,Bantaeng,Bone,Soppeng,Wajo,Sidenreng,Mandar,Palu,Poso,Gorontalo,Limboto,Manado,Bolaang,Banggai,Kendari,Wolio,Selayar,Bima,Dompu,Larantuka,Ende,Dili,Kupang,Buru,Alor',
+  philippines: 'Maynila,Namayan,Cainta,Lubao,Lingayen,Vigan,Laoag,Aparri,Tuguegarao,Sorsogon,Naga,Legazpi,Ibalon,Mamburao,Bulalacao,Oton,Aklan,Hamtik,Mactan,Limasawa,Tandag,Surigao,Dapitan,Kota Bato,Jolo,Taytay,Bohol' });
 })(typeof self !== 'undefined' ? self : globalThis);

@@ -1,10 +1,10 @@
 # Féodalis
 
-A free real-time medieval conquest game that runs in your browser, on twelve real maps of the world around 1180. Found a kingdom, grow your towns, besiege your rivals, hold your vassals. In English, French, Spanish, Portuguese and German.
+A free real-time medieval conquest game that runs in your browser, on sixteen real maps of the world around 1180. Found a kingdom, grow your towns, besiege your rivals, hold your vassals. Land fleets, break through the front, encircle whole armies. In English, French, Spanish, Portuguese, German, Italian, Polish, Turkish, Arabic, Hindi, Chinese and Japanese.
 
 **Play**: https://fradeke2.github.io/
 
-*Jeu de conquête médiéval en temps réel, gratuit, dans le navigateur. En anglais, français, espagnol, portugais et allemand.*
+*Jeu de conquête médiéval en temps réel, gratuit, dans le navigateur. En anglais, français, espagnol, portugais, allemand, italien, polonais, turc, arabe, hindi, chinois et japonais.*
 
 ![Aperçu du jeu](img/apercu.jpg)
 
@@ -18,7 +18,7 @@ A free real-time medieval conquest game that runs in your browser, on twelve rea
 
 **Cartes** : côtes, lacs et fleuves de Natural Earth (domaine public), relief de Terrain Tiles / AWS Open Data (SRTM, GMTED2010, ETOPO1). Climats, villes d’époque, royaumes et noms de lieux des cartes lointaines : listes originales.
 
-**Polices** (OFL) : Almendra, Almendra SC, Pirata One, Metamorphous, UnifrakturCook, Caudex, MedievalSharp.
+**Polices** (OFL) : Almendra, Almendra SC, Pirata One, Metamorphous, UnifrakturCook, Caudex, MedievalSharp. En plus, pour la langue du joueur seulement : Reem Kufi et Noto Naskh Arabic (arabe), Rozha One et Laila (hindi), Ma Shan Zheng et Noto Serif SC (chinois), Yuji Syuku et Shippori Mincho (japonais).
 
 Code, pixel art, cartes peintes et textures : originaux, sauf les flammes et fumées citées plus haut.
 
